@@ -1,9 +1,16 @@
 /*! QORVEX MOBILE · © 2026 CH Industrial Solutions · Todos los derechos reservados. Ver LEGAL.md y LICENSE.txt. */
 /* =====================================================================
    QORVEX MOBILE · CAPTURAS EN TXT (carpeta compartida "Data Base")
-   - Cada tableta escribe SOLO sus archivos, uno por mes y por tipo:
-       Validacion_TAB1_2026-11.txt · Secuencia_TAB1_2026-11.txt
+   - V 14.5: cada USUARIO tiene sus archivos (uno por mes y por tipo), en la
+     carpeta de su tipo; no importa en qué tableta o PC capture:
+       Validation\Validacion_25164_2026-12.txt · Sequence\Secuencia_25164_2026-12.txt
+       Returns\Devolucion_… · Delivery\Entrega_… · Moves\Movimientos_…
+     Los de antes (Validacion_TAB1_…, en la raíz) se siguen leyendo; las
+     ediciones de esos registros se agregan al archivo de donde vienen.
      Texto separado por tabulador (UTF-8), primera línea = encabezados.
+   - Un usuario, un equipo: Ajustes\Sesiones\<No. empleado>.json (ver QXses).
+   - Copia local de todo lo escrito (IndexedDB, 45 días): si un TXT se dañó o
+     OneDrive lo regresó a una versión vieja, las líneas que faltan se reenvían.
    - Nunca se reescribe un archivo: cada movimiento AGREGA una línea al final
      con su ID y Movimiento (Alta / Edición / Baja). Al leer, el último
      movimiento de cada ID es el que vale.
@@ -20,7 +27,7 @@
   const CFG_FILE = 'Config_QORVEX.json';
   const supported = () => typeof window.showDirectoryPicker === 'function';
   const nh = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const X = { dir: null, state: 'off', msg: '', last: null, busy: false, again: false, cache: [], counts: {}, sigs: {}, files: { validacion: [], secuencia: [], devolucion: [], entrega: [] }, cfg: null, others: [], ent: new Set(), entAt: 0, plan: null, planAt: '' };
+  const X = { dir: null, state: 'off', msg: '', last: null, busy: false, again: false, cache: [], counts: {}, sigs: {}, files: { validacion: [], secuencia: [], devolucion: [], entrega: [] }, cfg: null, others: [], ent: new Set(), entx: new Set(), entxMap: new Map(), entAt: 0, plan: null, planAt: '' };
   window.QX = X;
   const jget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -28,7 +35,7 @@
   /* ---------- IndexedDB (recordar la carpeta) ---------- */
   const idb = () => new Promise((res, rej) => { const r = indexedDB.open('qorvex-mobile', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   async function kv(k, v) {
-    const db = await idb();
+    let db; try { db = await idb(); } catch (e) { QXcarpeta.warnStore(e); throw e; } // V 13.07: aviso visible
     return new Promise((res, rej) => {
       const t = db.transaction('kv', v === undefined ? 'readonly' : 'readwrite'), s = t.objectStore('kv');
       const q = v === undefined ? s.get(k) : s.put(v, k);
@@ -40,8 +47,12 @@
   const clean = (v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim();
   const toLine = (a) => a.map(clean).join('\t');
   const monthTag = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-  const fileOf = (k, d) => `${ROLES[k].pre}_${devName()}_${monthTag(d)}.txt`;
-  const fileRe = (k) => new RegExp(`^${ROLES[k].pre}_${devName()}_(\\d{4})-(\\d{2})\\.txt$`, 'i');
+  const QF = window.QXfiles;
+  const meId = () => (typeof ME !== 'undefined' && ME ? QF.safeId(ME.emp) : '');
+  const devLabel = () => QF.device().label;
+  /** Dueño (archivo) de un registro: el de donde se leyó, o quien lo capturó */
+  const ownOf = (r) => r.own || QF.safeId(r.emp) || meId() || 'SIN-USUARIO';
+  const fileOf = (k, d) => `${QF.FOLDER[ROLES[k].pre]}\\${QF.fileName(ROLES[k].pre, meId() || 'USUARIO', d || new Date())}`;
   const typeOf = (r) => (ROLES[r.type] ? r.type : 'validacion');
   const rowObj = (r) => { const o = recRow(r, false); o['ID'] = r.id; o['Tipo'] = ROLES[typeOf(r)].t; o['Motivo'] = r.motivo || ''; return o; };
   const lineOf = (r, mov) => { const o = rowObj(r); o['Movimiento'] = mov; o['Registrado'] = fDT(Date.now()); return toLine(HEAD.map((h) => o[h] ?? '')); };
@@ -71,104 +82,166 @@
   function pending() {
     const snap = jget(KX.snap, { folder: '', ids: {} });
     const ops = { validacion: [], secuencia: [], devolucion: [], entrega: [] }, seen = new Set();
+    // V 14.5: un registro del TXT se identifica por tipo + dueño (archivo) + ID dentro de ese archivo
+    const fkey = (t, r) => `${t}|${r.own || devName() || ''}|${r.fid != null ? r.fid : r.id}`;
     (S.recs || []).forEach((r) => {
       if (r.src === 'txt') {
         const o = X.sigs[r.id]; if (!o) return;
-        if (r.del) { ops[o.t].push({ op: 'del', id: r.id, r }); seen.add(r.id); }
-        else if (sig(r) !== o.s) { ops[o.t].push({ op: 'edit', id: r.id, r }); seen.add(r.id); }
+        if (r.del) { ops[o.t].push({ op: 'del', id: r.id, r }); seen.add(fkey(o.t, r)); }
+        else if (sig(r) !== o.s) { ops[o.t].push({ op: 'edit', id: r.id, r }); seen.add(fkey(o.t, r)); }
         return;
       }
-      if (r.del || r.exp || snap.ids[r.id]) return;
+      if (r.del || r.exp || snap.ids[`${typeOf(r)}|${ownOf(r)}|${r.id}`]) return;
       ops[typeOf(r)].push({ op: 'add', id: r.id, r });
     });
-    jget(KX.xpend, []).filter((p) => p && p.r && typeOf(p.r) === p.t).forEach((p) => { if (!seen.has(p.r.id)) { ops[p.t].push({ op: p.op, id: p.r.id, r: p.r }); seen.add(p.r.id); } });
+    // ediciones guardadas aparte (las de versiones anteriores no traen dueño: eran del TXT de este equipo)
+    jget(KX.xpend, []).filter((p) => p && p.r && typeOf(p.r) === p.t).forEach((p) => { const k = fkey(p.t, p.r); if (!seen.has(k)) { ops[p.t].push({ op: p.op, id: p.r.id, r: p.r }); seen.add(k); } });
     return ops;
   }
   const pendN = () => { const p = pending(); return p.validacion.length + p.secuencia.length + p.devolucion.length + p.entrega.length; };
 
-  /* ---------- Archivos ---------- */
-  async function listMine(k) {
-    const out = [], re = fileRe(k);
-    for await (const [n, h] of X.dir.entries()) { const m = h.kind === 'file' && n.match(re); if (m) out.push({ n, h, ym: `${m[1]}-${m[2]}` }); }
-    return out.sort((a, b) => a.ym.localeCompare(b.ym));
+  /* ---------- Archivos (V 14.5: por usuario, en Validation / Sequence / Returns / Delivery) ---------- */
+  const FCACHE = new Map(); // archivo → { lm, sz, P } : no se vuelve a leer lo que no cambió
+  async function readParsed(f) {
+    const file = await f.handle.getFile(), ck = `${f.inRoot ? '' : QF.FOLDER[f.kind] + '/'}${f.name}`;
+    let e = FCACHE.get(ck);
+    if (!e || e.lm !== file.lastModified || e.sz !== file.size) { e = { lm: file.lastModified, sz: file.size, P: QF.parse(await file.text()) }; FCACHE.set(ck, e); }
+    return e.P;
   }
-  /** Lee todos los TXT de un tipo y aplica los movimientos (el último de cada ID manda) */
+  const regTs = (v) => (/\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4}/.test(String(v || '')) ? tsOf(v, v) : 0); // «Registrado» → marca de tiempo (0 si no trae)
+  /** Lee todos los TXT de un tipo (todos los usuarios y los de versiones anteriores) y aplica los movimientos por dueño */
   async function readType(k) {
-    const files = await listMine(k), fold = new Map(); let lines = 0;
-    for (const f of files) {
-      const text = (await (await f.h.getFile()).text()).replace(/^﻿/, '');
-      const L = text.split(/\r?\n/), head = (L.shift() || '').split('\t').map(nh);
-      L.forEach((l) => {
-        if (!l.trim()) return; lines++;
-        const c = l.split('\t'), o = {}; head.forEach((h, i) => { o[h] = c[i] ?? ''; });
-        const id = String(o.id || '').trim(); if (!id) return;
-        if (nh(o.movimiento) === 'baja') fold.delete(id); else { fold.delete(id); fold.set(id, o); }
+    const pre = ROLES[k].pre, groups = QF.byOwner(await QF.listKind(X.dir, pre));
+    const recs = [], raw = new Map(), mine = [], files = []; let lines = 0, bad = 0;
+    for (const [own, list] of groups) {
+      const fold = new Map(), seen = new Set(), R = { ids: new Set(), last: new Map(), keys: new Set() };
+      for (const f of list) {
+        let P; try { P = await readParsed(f); } catch (e) { if (QF.isNF(e)) continue; throw e; }
+        bad += P.bad; files.push(f.name); if (own === meId()) mine.push(`${f.inRoot ? '' : QF.FOLDER[pre] + '\\'}${f.name}`);
+        const head = P.head.map(nh), iId = head.indexOf('id'), iMov = head.indexOf('movimiento'), iReg = head.indexOf('registrado');
+        P.rows.forEach((c) => {
+          const key = QF.rowKey(c, P.nData); if (seen.has(key)) return; seen.add(key); // copia en conflicto: misma línea
+          lines++; R.keys.add(fullKey(c));
+          const id = String(c[iId] ?? '').trim(); if (!id) return;
+          R.ids.add(id); const t = regTs(c[iReg]); if (t > (R.last.get(id) || 0)) R.last.set(id, t);
+          const o = {}; head.forEach((h, i) => { o[h] = c[i] ?? ''; });
+          if (nh(c[iMov]) === 'baja') fold.delete(id); else { fold.delete(id); fold.set(id, o); }
+        });
+      }
+      raw.set(own, R);
+      fold.forEach((o) => { const r = recOf(o, k); r.own = own; r.fid = r.id; recs.push(r); });
+    }
+    X.files[k] = mine;
+    return { recs, lines, files, raw, bad };
+  }
+
+  /* ---------- V 14.1: Cambio de contenedor (Moves\Movimientos_<usuario>_<aaaa-mm>.txt, solo se agregan líneas) ---------- */
+  const MOV_HEAD = ['Fecha', 'Hora', 'Turno', 'Tipo', 'Componente', 'Job', 'Origen', 'Destino', 'No. Empleado', 'Nombre', 'Supervisor', 'Equipo'];
+  async function readMoves() {
+    const out = [];
+    for (const [, list] of QF.byOwner(await QF.listKind(X.dir, 'Movimientos'))) {
+      const G = await QF.readGroup(list);
+      G.items.forEach(({ head: hd, row: c }) => {
+        const head = hd.map(nh), at = (cc, k) => String(cc[head.indexOf(k)] ?? '').trim();
+        const [d, mo, y] = at(c, 'fecha').split('/'); const ts = Date.parse(`${y}-${mo}-${d}T${at(c, 'hora') || '00:00:00'}`) || 0;
+        out.push({ ts, fecha: at(c, 'fecha'), hora: at(c, 'hora'), type: nh(at(c, 'tipo')).startsWith('secu') ? 'secuencia' : 'validacion', comp: at(c, 'componente'), job: at(c, 'job').toUpperCase(), from: at(c, 'origen').toUpperCase(), to: at(c, 'destino').toUpperCase(), emp: at(c, 'noempleado'), name: at(c, 'nombre'), dev: at(c, 'equipo') });
       });
     }
-    X.files[k] = files.map((f) => f.n);
-    return { recs: [...fold.values()].map((o) => recOf(o, k)), lines, files: files.map((f) => f.n) };
+    out.sort((a, b) => a.ts - b.ts);
+    X.moves = out;
   }
-  /** Capturas de las DEMÁS tabletas y del Motor (solo lectura): para no repetir jobs entre equipos */
-  async function readOthers() {
-    const re = /^(Validacion|Secuencia|Devolucion|Entrega)_([A-Za-z0-9-]+)_(\d{4})-(\d{2})\.txt$/i, files = [];
-    for await (const [n, h] of X.dir.entries()) { const m = h.kind === 'file' && n.match(re); if (m && m[2].toUpperCase() !== devName()) files.push({ n, h, t: m[1].toLowerCase().startsWith('secu') ? 'secuencia' : m[1].toLowerCase().startsWith('devo') ? 'devolucion' : m[1].toLowerCase().startsWith('entr') ? 'entrega' : 'validacion', dev: m[2].toUpperCase(), ym: `${m[3]}-${m[4]}` }); }
-    files.sort((a, b) => a.ym.localeCompare(b.ym));
-    const fold = new Map();
-    for (const f of files) {
-      const text = (await (await f.h.getFile()).text()).replace(/^\uFEFF/, '');
-      const L = text.split(/\r?\n/), head = (L.shift() || '').split('\t').map(nh);
-      const at = (c, k) => c[head.indexOf(k)] ?? '';
-      L.forEach((l) => {
-        if (!l.trim()) return; const c = l.split('\t'), id = `${f.dev}|${f.t}|${String(at(c, 'id')).trim()}`;
-        if (nh(at(c, 'movimiento')) === 'baja') { fold.delete(id); return; }
-        fold.set(id, { dev: f.dev, type: f.t, comp: at(c, 'componente') === 'Harness' ? 'Arnés' : at(c, 'componente'), job: String(at(c, 'job')).trim().toUpperCase(), cont: String(at(c, 'contenedor')).trim().toUpperCase(), ts: tsOf(at(c, 'fecha'), at(c, 'hora')), del: null, id: -1, motivo: at(c, 'motivo') });
-      });
-    }
-    X.others = [...fold.values()];
-  }
+  /** Guarda movimientos (cada uno: {type, comp, job, from, to}) en el TXT del mes del usuario */
+  X.saveMoves = async (list) => {
+    if (!X.dir) throw new Error('Conecta la carpeta Data Base para guardar el cambio de contenedor.');
+    if (!(await perm(X.dir, true))) throw new Error('Sin permiso de escritura en la carpeta.');
+    const now = new Date(), p2 = (n) => String(n).padStart(2, '0');
+    const fecha = `${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()}`, hora = `${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}`;
+    const lines = list.map((m) => toLine([fecha, hora, shiftOf(now.getTime()), m.type === 'secuencia' ? 'Secuencia' : 'Validación', m.comp, m.job, m.from, m.to, ME.emp, ME.name, window.supTxt ? supTxt() : '', devLabel()]));
+    const name = await QF.appendKind(X.dir, 'Movimientos', meId(), MOV_HEAD, lines, now);
+    try { await QF.jAdd(lines.map((line) => ({ kind: 'Movimientos', owner: meId(), line }))); } catch (e) { console.warn('copia local', e); }
+    await readMoves();
+    return `${QF.FOLDER.Movimientos}\\${name}`;
+  };
 
   /** Entregas.xlsx (hoja Form1, columna F = caja o rack entregado): para saber qué devoluciones siguen abiertas */
   async function readEntregas() {
     if (typeof XLSX === 'undefined') return;
-    let fh; try { fh = await X.dir.getFileHandle('Entregas.xlsx'); } catch (e) { X.ent = new Set(); return; }
+    let fh; try { fh = await X.dir.getFileHandle('Entregas.xlsx'); } catch (e) { X.entx = new Set(); X.entxMap = new Map(); X.entAt = 0; return; }
     const f = await fh.getFile(); if (f.lastModified === X.entAt) return;
     const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets.Form1 || wb.Sheets[wb.SheetNames[0]];
     const rows = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) : [];
-    X.ent = new Set(rows.slice(1).map((r) => String(r[5] ?? '').trim().toUpperCase()).filter(Boolean)); X.entAt = f.lastModified;
+    X.entxMap = new Map(); rows.slice(1).forEach((r) => { const id = String(r[5] ?? '').trim().toUpperCase(); if (id) X.entxMap.set(id, { fecha: typeof r[2] === 'number' ? fDT(Math.round((r[2] - 25569) * 864e5) + new Date().getTimezoneOffset() * 60000) : String(r[2] ?? ''), name: String(r[4] ?? '').trim() }); });
+    X.entx = new Set(X.entxMap.keys()); X.entAt = f.lastModified;
+  }
+  /** V 14.6: contenedores entregados = Entregas.xlsx (opción 1) + entregas por contenedor de QORVEX (opción 2) */
+  X.entUnion = () => { X.ent = new Set([...(X.entx || []), ...((window.QXentc && QXentc.state.map.keys()) || [])]); return X.ent; };
+  async function readEntCont() {
+    if (!window.QXentc) return;
+    await QXentc.read(X.dir);
   }
   /** Jobs del Plan General (columna B) para validar las entregas por job */
   async function readPlan() {
     if (typeof XLSX === 'undefined') return;
     let hit = null;
-    for await (const [n, h] of X.dir.entries()) if (h.kind === 'file' && /^planes?.*\.xls[xmb]?$/i.test(n) && (!hit || /general/i.test(n))) hit = { n, h };
-    if (!hit) { X.plan = null; return; }
+    // V 13.08: el Motor guarda el Planes en Planes_Generales.txt (tiene prioridad); si no existe, el Excel de antes
+    for await (const [n, h] of X.dir.entries()) if (h.kind === 'file' && (/^planes_generales\.txt$/i.test(n) || (/^planes?.*\.xls[xmb]?$/i.test(n) && !(hit && /\.txt$/i.test(hit.n)) && (!hit || /general/i.test(n))))) hit = { n, h };
+    if (!hit) { X.plan = null; X.planCia = null; return; }
     const f = await hit.h.getFile(), sig = `${hit.n}|${f.lastModified}|${f.size}`; if (sig === X.planAt) return;
-    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    let rows;
+    if (/\.txt$/i.test(hit.n)) rows = (await f.text()).replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split('\t'));
+    else { const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]]; rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }); }
     X.plan = new Set(rows.slice(1).map((r) => normJob(r[1])).filter(Boolean)); X.planAt = sig;
+    // V 13.07.02: CIA de cada job (columna D «Cia», o la que se llame Cia) para la ayuda visual al escanear
+    const hd = (rows[0] || []).map((h) => String(h).trim().toLowerCase()), ci = hd.indexOf('cia') >= 0 ? hd.indexOf('cia') : 3;
+    X.planCia = new Map(); rows.slice(1).forEach((r) => { const j = normJob(r[1]); if (j && !X.planCia.has(j)) X.planCia.set(j, String(r[ci] ?? '').trim()); });
+    if (window.QXayuda) QXayuda.recheck();
   }
   const normJob = (v) => { const d = String(v ?? '').replace(/\D/g, ''); return d ? d.slice(-6).padStart(6, '0') : String(v ?? '').trim().toUpperCase(); };
   window.QXnormJob = normJob;
-  /** Agrega líneas al final del TXT del mes (lo crea con encabezados) y verifica */
-  async function appendLines(name, lines) {
-    if (!lines.length) return;
-    const fh = await X.dir.getFileHandle(name, { create: true });
-    const f = await fh.getFile();
-    let pre = '';
-    if (f.size === 0) pre = `﻿${toLine([...HEAD, 'Verif'])}\r\n`;
-    else { const last = new Uint8Array(await f.slice(f.size - 1).arrayBuffer())[0]; if (last !== 10) pre = '\r\n'; }
-    lines = await QXsec.chain(f.size ? await f.text() : '', lines); // V 13.05: código de verificación encadenado
-    const body = lines.join('\r\n') + '\r\n';
-    const w = await fh.createWritable({ keepExistingData: true });
-    try { await w.seek(f.size); await w.write(pre + body); await w.close(); } catch (e) { try { await w.abort(); } catch (x) {} throw e; }
-    const back = await (await fh.getFile()).text();
-    if (!back.endsWith(body)) throw new Error(`Verificación: ${name} no quedó con las líneas nuevas`);
+  /* ---------- V 14.5: copia local (IndexedDB) → reenvía lo que falte en los TXT ---------- */
+  /** Clave de una línea sin el código de verificación ni columnas vacías al final (igual en el archivo y en la copia local) */
+  const fullKey = (c) => { const a = c.map((v) => String(v ?? '').trim()); if (a.length && /^v\d+:[0-9a-f]+$/i.test(a[a.length - 1])) a.pop(); while (a.length && a[a.length - 1] === '') a.pop(); return a.join('\t'); };
+  const FOL_HEAD = ['Folio', 'Fecha', 'Hora', 'Job', 'Componente', 'Entrega', 'Recibe', 'Capturo'];
+  /** Líneas que ESTE equipo escribió (últimos 45 días) y ya no están en el archivo de su dueño:
+      el TXT se dañó, se borró o OneDrive lo regresó a una versión vieja. Se agregan de nuevo. */
+  async function restoreJournal(cur) {
+    let J; try { J = await QF.jAll(); } catch (e) { return 0; }
+    if (!J.length) return 0;
+    const KOF = {}; Object.entries(ROLES).forEach(([k, R]) => { KOF[R.pre] = k; });
+    const groups = new Map();
+    J.forEach((e) => { if (!e || !e.kind || !e.owner || !e.line) return; const g = `${e.kind}|${e.owner}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(e.line); });
+    const iId = HEAD.indexOf('ID'), iReg = HEAD.indexOf('Registrado');
+    let n = 0;
+    for (const [g, lines] of groups) {
+      const [kind, owner] = g.split('|'), k = KOF[kind];
+      let R = null, keys, head;
+      if (k) {
+        R = cur[k].raw.get(owner) || { ids: new Set(), last: new Map(), keys: new Set() }; head = HEAD;
+        keys = R.keys;
+      } else if (kind === 'Movimientos' || kind === 'Foleado' || kind === 'EntregaCont') {
+        const G = await QF.readGroup((await QF.listKind(X.dir, kind)).filter((f) => f.owner === owner && f.base !== 'Material_Foleado.txt'));
+        keys = new Set(G.items.map((it) => fullKey(it.row))); head = kind === 'Movimientos' ? MOV_HEAD : kind === 'EntregaCont' ? QXentc.HEAD : FOL_HEAD;
+      } else continue;
+      const miss = [...new Set(lines)].filter((l) => {
+        const c = l.split('\t'); if (keys.has(fullKey(c))) return false;
+        if (!R) return true;
+        const id = String(c[iId] ?? '').trim(); if (!id || !R.ids.has(id)) return true; // el registro ya no está: se recupera
+        return regTs(c[iReg]) > (R.last.get(id) || 0); // solo si es más nueva que lo que trae el archivo
+      });
+      if (!miss.length) continue;
+      if (miss.length > 5000) { console.warn('copia local: demasiadas líneas por recuperar', g, miss.length); continue; }
+      await QF.appendKind(X.dir, kind, owner, head, miss);
+      n += miss.length;
+    }
+    return n;
   }
 
   /* ---------- Configuración de QORVEX (Motor) ---------- */
   async function readConfig() {
     try {
-      const fh = await X.dir.getFileHandle(CFG_FILE), c = JSON.parse((await (await fh.getFile()).text()).replace(/^﻿/, ''));
+      const raw = await QXcarpeta.cfgRead(X.dir); // V 13.07: Data Base\Ajustes (o la raíz de versiones anteriores)
+      if (!raw) { const nf = new Error('sin config'); nf.name = 'NotFoundError'; throw nf; }
+      const c = JSON.parse(raw.text);
       X.seal = await QXsec.sealCheck(c); X.tamper = false; X.sealBad = X.seal === 'mal'; X.master = await QXsec.readMaster(X.dir);
       applyConfig(c); jset(KX.cfg, c);
     } catch (e) {
@@ -206,16 +279,22 @@
   async function cfgEdit(fn) {
     if (!X.dir) throw new Error('Primero conecta la carpeta Data Base');
     if (!(await perm(X.dir, true))) throw new Error('Sin permiso para escribir en la carpeta');
+    // V 14.5: si otro equipo la cambió al mismo tiempo, se vuelve a leer y se aplica el cambio otra vez (hasta 3 intentos)
     let c;
-    try { const fh = await X.dir.getFileHandle(CFG_FILE); c = JSON.parse((await (await fh.getFile()).text()).replace(/^\uFEFF/, ''));}
-    catch (e) { if (!e || e.name !== 'NotFoundError') throw e; c = DEF_Q(); }
+    for (let intento = 1; ; intento++) {
+    let base = 0;
+    { const raw = await QXcarpeta.cfgRead(X.dir); c = raw ? JSON.parse(raw.text) : DEF_Q(); base = raw && raw.where !== 'raiz' && !raw.fromBak ? raw.lastModified : 0; }
     c.users = c.users || []; c.brand = c.brand || { wall: 1, logos: [] };
+    const permsBefore = JSON.stringify(c.perms === undefined ? null : c.perms);
     if ((await fn(c)) === false) return c;
-    c.updated = new Date().toISOString(); c.by = `QORVEX MOBILE · ${devName()}${ME ? ' · ' + ME.name : ''}`;
+    // V 14.4: los permisos por rol solo los cambia el Admin master
+    if (!isMaster() && JSON.stringify(c.perms === undefined ? null : c.perms) !== permsBefore) { const p = JSON.parse(permsBefore); if (p === null) delete c.perms; else c.perms = p; }
+    c.updated = new Date().toISOString(); c.by = `QORVEX MOBILE · ${devLabel()}${ME ? ' · ' + ME.name : ''}`;
     X.master = await QXsec.readMaster(X.dir); QXsec.enforceMaster(c.users, X.master);
     delete c.sello; c.sello = await QXsec.seal(c); X.seal = 'ok'; X.sealBad = false;
-    const fh = await X.dir.getFileHandle(CFG_FILE, { create: true }), w = await fh.createWritable();
-    try { await w.write(JSON.stringify(c, null, 2)); await w.close(); } catch (e) { try { await w.abort(); } catch (x) {} throw e; }
+    try { await QXcarpeta.cfgWrite(X.dir, JSON.stringify(c, null, 2), { base }); break; } // Data Base\Ajustes\Config_QORVEX.json
+    catch (e) { if (e && e.name === 'QXConflict' && intento < 3) { await new Promise((r) => setTimeout(r, 400 * intento)); continue; } throw e; }
+    }
     X.cfg = c; jset(KX.cfg, c); applyConfig(c);
     return c;
   }
@@ -228,8 +307,8 @@
     X.cfg = c;
     const cfg = lsGet(K.cfg, null) || JSON.parse(JSON.stringify(DEF_CFG));
     cfg.shifts = c.shifts.map((x) => ({ n: x.n, s: x.s, e: x.e, days: x.days || [1, 2, 3, 4, 5], gv: +(x.goals?.val?.jobs) || 0, gs: +(x.goals?.seq?.jobs) || 0, gvc: +(x.goals?.val?.cont) || 0, gsc: +(x.goals?.seq?.cont) || 0 }));
-    // V 13.05: supervisores = usuarios con rol Supervisor / Admin (más los de la lista anterior mientras el Motor no la migre)
-    { const ad = (c.users || []).filter((u) => u.role === 'admin' && u.active !== false && u.status !== 'pendiente').map((u) => ({ emp: String(u.emp).toUpperCase(), name: u.name, active: true }));
+    // V 14.4: supervisores = usuarios con rol Supervisor o Administrador (más los de la lista anterior mientras el Motor no la migre)
+    { const ad = (c.users || []).filter((u) => QXperm.isSupRole(u.role) && u.active !== false && u.status !== 'pendiente').map((u) => ({ emp: String(u.emp).toUpperCase(), name: u.name, active: true }));
       (c.supervisors || []).filter((x) => x.active !== false && !ad.some((a) => a.emp === String(x.emp).toUpperCase())).forEach((x) => ad.push({ emp: String(x.emp).toUpperCase(), name: x.name, active: true }));
       cfg.supervisors = ad; }
     cfg.holidays = c.holidays || []; cfg.fromMotor = c.updated || 'sí';
@@ -239,7 +318,7 @@
     const loc = lsGet(K.users, []);
     const next = (c.users || []).filter((cu) => cu.status !== 'pendiente' && String(cu.emp || '').trim().toUpperCase() !== MASTER).map((cu) => {
       const emp = String(cu.emp || '').trim().toUpperCase(), l = loc.find((x) => x.emp === emp);
-      const puesto = cu.role === 'admin' || cu.role === 'capturista' ? cu.role : 'validador';
+      const puesto = QXperm.roleOf(cu.role); // V 14.4: Administrador · Supervisor · Capturista · Validador
       const u = { emp, name: cu.name, role: puesto === 'admin' ? 'admin' : 'verificador', pw: cu.pw, pwAt: cu.pwAt || 0, active: cu.active !== false, must: !!cu.must, created: (l && l.created) || Date.now(), last: (l && l.last) || null, cfg: true, puesto };
       if (l && (l.pwAt || 0) > (cu.pwAt || 0)) Object.assign(u, { pw: l.pw, pwAt: l.pwAt, must: !!l.must });
       return u;
@@ -259,7 +338,6 @@
   async function sync(opts = {}) {
     if (X.busy) { X.again = true; return; }
     if (!X.dir) { setState('off'); return; }
-    if (!devName()) { X.msg = 'Este equipo no tiene nombre (TAB1, TAB2…): configúralo en CONFIG o al conectar la carpeta.'; setState('err'); return; }
     X.busy = true; setState('busy');
     try {
       if (!(await perm(X.dir, !!opts.ask))) { setState('perm'); return; }
@@ -268,54 +346,82 @@
       const ops = pending();
       const nCh = ops.validacion.concat(ops.secuencia, ops.devolucion, ops.entrega).filter((o) => o.op !== 'add').length;
       if (nCh > MAXCH) throw new Error(`Se intentan cambiar ${nCh} filas de golpe; por seguridad el tope es ${MAXCH}. No se aplicó nada.`);
-      const snap0 = jget(KX.snap, { folder: '', ids: {} });
-      const cur = {};
+      const failed = [];
+      let cur = {};
       for (const k of Object.keys(ROLES)) cur[k] = await readType(k);
-      try { await readOthers(); } catch (e) { console.warn('otras tabletas', e); }
+      X.others = []; // V 14.5: las capturas de todos los usuarios ya vienen en S.recs
+      try { await readMoves(); } catch (e) { console.warn('Movimientos', e); }
       try { await readEntregas(); } catch (e) { console.warn('Entregas.xlsx', e); }
+      try { await readEntCont(); } catch (e) { console.warn('EntregaCont', e); }
+      X.entUnion();
       try { await readPlan(); } catch (e) { console.warn('Plan', e); }
-      const base = idBase(), inBase = (n) => !base || (n > base && n < base + 1e6);
-      let maxId = Math.max(base, ...[S.seq.r || 0, ...(S.recs || []).map((r) => r.id || 0)].filter(inBase));
-      Object.values(cur).forEach((c) => c.recs.forEach((r) => { if (r.id > maxId && inBase(r.id)) maxId = r.id; }));
-      const failed = [], wrote = {};
+      // V 14.5: copia local → reenvía lo que falte (cada 10 min o al pedirlo)
+      if (opts.ask || !X.jAt || Date.now() - X.jAt > 10 * 60000) {
+        try {
+          const n = await restoreJournal(cur); X.jAt = Date.now();
+          if (n) { X.restored = (X.restored || 0) + n; toast(`Se recuperaron ${fmtN(n)} línea(s) que faltaban en los TXT (copia local de este equipo).`, 'warn', 8000); for (const k of Object.keys(ROLES)) cur[k] = await readType(k); try { await readEntCont(); X.entUnion(); } catch (x) { console.warn('EntregaCont', x); } }
+        } catch (e) { failed.push(`Copia local: ${explain(e)}`); }
+      }
+      // siguiente ID: mayor que todos los de la carpeta (cada usuario tiene su archivo; si choca se cambia)
+      let maxId = S.seq.r || 0;
+      Object.values(cur).forEach((c) => c.raw.forEach((R) => R.ids.forEach((id) => { const n = Number(id); if (n > maxId && n < 9e12) maxId = n; })));
+      const groups = new Map(), grp = (k, own) => { const g = `${k}|${own}`; if (!groups.has(g)) groups.set(g, { k, own, lines: [] }); return groups.get(g); };
       for (const k of Object.keys(ROLES)) {
-        const ids = new Set(cur[k].recs.map((r) => r.id)), lines = [];
-        const other = new Set(Object.keys(ROLES).filter((x) => x !== k).flatMap((x) => cur[x].recs.map((r) => r.id)));
         const toAdd = new Set(notIn(ops[k].filter((o) => o.op === 'add').map((o) => o.r), cur[k].recs)); // lo que ya está en el TXT no se duplica
         ops[k].forEach((o) => {
           const r = o.r;
           if (o.op === 'add') {
             if (!toAdd.has(r)) return;
-            if (ids.has(r.id) || other.has(r.id) || !inBase(r.id)) r.id = ++maxId; // ID ocupado o de otro rango: uno nuevo
-            lines.push(lineOf(r, 'Alta')); ids.add(r.id);
-          } else if (ids.has(r.id)) lines.push(lineOf(r, o.op === 'del' ? 'Baja' : 'Edición'));
+            const own = ownOf(r), R = cur[k].raw.get(own);
+            if (!(r.id > 0) || (R && R.ids.has(String(r.id)))) r.id = ++maxId; // ID ocupado en el archivo de ese usuario: uno nuevo
+            if (R) R.ids.add(String(r.id));
+            grp(k, own).lines.push(lineOf(r, 'Alta'));
+          } else {
+            // edición o baja: al archivo de donde vino el registro (de quien lo capturó)
+            const own = r.own || devName() || '', fid = r.fid != null ? r.fid : r.id, R = cur[k].raw.get(own);
+            if (!R || !R.ids.has(String(fid))) return; // ya no está en la carpeta: nada que editar
+            grp(k, own).lines.push(lineOf({ ...r, id: fid }, o.op === 'del' ? 'Baja' : 'Edición'));
+          }
         });
-        if (!lines.length) continue;
-        try { await appendLines(fileOf(k), lines); wrote[k] = lines.length; } catch (e) { failed.push(`${fileOf(k)}: ${explain(e)}`); }
       }
+      const bad = new Set();
+      for (const g of groups.values()) {
+        if (!g.lines.length) continue;
+        const pre = ROLES[g.k].pre;
+        try {
+          await QF.appendKind(X.dir, pre, g.own, HEAD, g.lines);
+          try { await QF.jAdd(g.lines.map((line) => ({ kind: pre, owner: g.own, line }))); } catch (e) { console.warn('copia local', e); }
+        } catch (e) { bad.add(`${g.k}|${g.own}`); failed.push(`${QF.FOLDER[pre]}\\${QF.fileName(pre, g.own)}: ${explain(e)}`); }
+      }
+      // ediciones guardadas aparte: se quedan solo las que no se pudieron escribir
+      jset(KX.xpend, jget(KX.xpend, []).filter((p) => p && p.r && bad.has(`${p.t}|${p.r.own || devName() || ''}`)));
       // volver a leer (verdad = TXT) y reconstruir
-      const snap = snap0.folder === X.dir.name ? snap0 : { folder: X.dir.name, ids: {} }; snap.folder = X.dir.name;
-      let recs = [];
+      const snap = { folder: X.dir.name, ids: {} };
+      let recs = []; X.bad = 0;
       for (const k of Object.keys(ROLES)) {
         const mine = (S.recs || []).filter((r) => typeOf(r) === k);
         let fresh = null; try { fresh = await readType(k); } catch (e) { failed.push(`${ROLES[k].t}: ${explain(e)}`); }
         if (fresh) {
-          Object.keys(snap.ids).forEach((id) => { if (snap.ids[id].t === k) delete snap.ids[id]; });
-          Object.keys(X.sigs).forEach((id) => { if (X.sigs[id].t === k) delete X.sigs[id]; });
-          fresh.recs.forEach((r) => { snap.ids[r.id] = { t: k }; X.sigs[r.id] = { t: k, s: sig(r) }; });
-          if (wrote[k]) jset(KX.xpend, jget(KX.xpend, []).filter((p) => p.t !== k));
+          fresh.recs.forEach((r) => { snap.ids[`${k}|${r.own}|${r.fid}`] = 1; });
           recs = recs.concat(fresh.recs, notIn(mine.filter((r) => r.src !== 'txt' && !r.del), fresh.recs));
-          X.counts[k] = fresh.recs.length;
+          X.counts[k] = fresh.recs.length; X.bad = (X.bad || 0) + fresh.bad;
         } else recs = recs.concat(mine);
       }
+      // ID en pantalla: el del archivo; si dos usuarios usaron el mismo número, uno interno (el del archivo no cambia)
+      { const used = new Set(); let syn = 9e12;
+        recs.forEach((r) => { if (r.src !== 'txt') return; let id = Number(r.fid != null ? r.fid : r.id); if (!(id > 0) || used.has(id)) { do syn++; while (used.has(syn)); id = syn; } used.add(id); r.id = id; });
+        recs.forEach((r) => { if (r.src === 'txt') return; if (used.has(r.id)) r.id = ++maxId; used.add(r.id); });
+        X.sigs = {}; recs.forEach((r) => { if (r.src === 'txt') X.sigs[r.id] = { t: typeOf(r), s: sig(r) }; }); }
       recs.sort((a, b) => a.ts - b.ts || a.id - b.id);
-      { const sesBy = new Map((S.recs || []).filter((r) => r.ses).map((r) => [r.id, r.ses])); recs.forEach((r) => { if (!r.ses && sesBy.has(r.id)) r.ses = sesBy.get(r.id); }); } // V 13.05: el resumen de «Finalizar captura» no se pierde al releer
+      { const sesBy = new Map((S.recs || []).filter((r) => r.ses).map((r) => [`${r.own || ''}|${r.fid != null ? r.fid : r.id}`, r.ses])); recs.forEach((r) => { const k = `${r.own || ''}|${r.fid != null ? r.fid : r.id}`; if (!r.ses && sesBy.has(k)) r.ses = sesBy.get(k); }); } // V 13.05: el resumen de «Finalizar captura» no se pierde al releer
       S.recs = recs;
-      S.seq.r = Math.max(maxId, ...recs.map((r) => r.id || 0).filter(inBase));
-      S.seq.b = Math.max(S.seq.b || 0, ...recs.map((r) => r.lote || 0));
+      S.seq.r = recs.reduce((m, r) => (r.id > m && r.id < 9e12 ? r.id : m), maxId);
+      S.seq.b = recs.reduce((m, r) => Math.max(m, r.lote || 0), S.seq.b || 0);
       X.cache = recs.filter((r) => r.src === 'txt');
       try { localStorage.setItem(K.recs, JSON.stringify(recs.filter((r) => r.src !== 'txt'))); localStorage.setItem(K.seq, JSON.stringify(S.seq)); } catch (e) { storageFullModal(); }
       jset(KX.snap, snap);
+      // V 14.5: respaldo diario de los archivos del usuario (Data Base\Respaldos\aaaa-mm-dd\…)
+      if (meId()) { const bk = `${QF.ymd()}|${meId()}|${X.dir.name}`; if (jget('qx_bk', '') !== bk) { try { await QF.backupDaily(X.dir, (f) => f.owner === meId()); jset('qx_bk', bk); } catch (e) { console.warn('respaldo diario', e); } } }
       X.last = Date.now(); jset(KX.last, X.last);
       if (failed.length) { X.msg = failed.join(' · '); setState('err'); } else { X.msg = ''; setState(pendN() ? 'pend' : 'ok'); }
       if (opts.refresh !== false && typeof TAB !== 'undefined' && TAB !== 'cap' && $('#main') && ME) showTab(TAB);
@@ -338,7 +444,7 @@
     const map = {
       off: ['Base', n ? `⚠ ${n} pendientes · sin carpeta` : 'Sin carpeta', 'warn'],
       busy: ['Base', 'Guardando…', ''],
-      ok: ['Base · ' + (devName() || ''), `✓ Guardado ${t}`, 'ok'],
+      ok: ['Base · ' + (meId() || devLabel()), `✓ Guardado ${t}`, 'ok'],
       pend: ['Base', `⚠ ${n} pendientes`, 'warn'],
       perm: ['Base', `Toca para autorizar${n ? ` · ${n} pend.` : ''}`, 'warn'],
       err: ['Base', `⚠ ${n || ''} sin enviar`.replace('  ', ' '), 'err'],
@@ -362,18 +468,18 @@
       ${!supported() ? '<div class="banner warn">Este navegador no permite conectar una carpeta. Usa Chrome o Edge actualizados en una tableta o PC con Windows.</div>' : ''}
       ${X.state === 'err' ? `<div class="banner err">${esc(X.msg)}</div>` : ''}
       <div class="grid g2">
-        <div class="kpi"><div class="k">Carpeta · equipo</div><div class="v" style="font-size:18px">${X.dir ? esc(X.dir.name) : 'Sin conectar'} · ${esc(devName() || '—')}</div><div class="s">Último guardado: ${X.last ? fDT(X.last) : '—'}</div></div>
+        <div class="kpi"><div class="k">Carpeta · usuario · equipo</div><div class="v" style="font-size:18px">${X.dir ? esc(X.dir.name) : 'Sin conectar'} · ${esc(meId() || '—')} · ${esc(devLabel())}</div><div class="s">Último guardado: ${X.last ? fDT(X.last) : '—'}</div></div>
         <div class="kpi ${n ? 'warn' : ''}"><div class="k">Pendientes por enviar</div><div class="v">${fmtN(n)}</div><div class="s">${n ? 'Se envían solos al reconectar' : 'Todo está en la carpeta'}</div></div>
       </div>
       ${!X.dir ? `<div class="banner warn">Sin carpeta conectada: lo capturado se guarda en la tableta. Usa <b>Exportar y limpiar</b> para sacarlo en un Excel e intégralo en QORVEX con <b>Integrar capturas exportadas</b>.${exportados().length ? ` Exportados de los últimos ${EXP_DAYS} días: <b>${fmtN(exportados().length)}</b>.` : ''}</div>` : ''}
-      <div class="table-wrap"><table class="t"><tr><th>Tipo</th><th>Archivos de este equipo</th><th>Registros</th><th>Pendientes</th></tr>
+      <div class="table-wrap"><table class="t"><tr><th>Tipo</th><th>Tus archivos</th><th>Registros</th><th>Pendientes</th></tr>
         ${Object.entries(ROLES).map(([k, R]) => `<tr><td>${R.t}</td><td><b>${(X.files[k] || []).map(esc).join('<br>') || esc(fileOf(k)) + ' <span class="muted">(se crea al guardar)</span>'}</b></td><td>${X.counts[k] != null ? fmtN(X.counts[k]) : '—'}</td><td>${det(k)}</td></tr>`).join('')}
       </table></div>
       <div class="banner info"><div>Cada captura se <b>agrega al final</b> del TXT del mes (separado por tabulador) con su ID. Editar fila, Eliminar fila o Limpiar <b>también agregan una línea</b> (Edición / Baja): nunca se borra ni se reescribe nada. ${X.cfg ? `Turnos, metas y supervisores vienen de QORVEX (Motor)${X.cfg.updated ? ` · actualizados ${fDT(new Date(X.cfg.updated).getTime())}` : ''}.` : 'Aún no hay Config_QORVEX.json en la carpeta.'}</div></div>`,
       buttons: [
         ...(exportados().length ? [{ t: `Volver a exportar (${fmtN(exportados().length)})`, fn: async () => { await reExport(); return false; } }] : []),
         ...(!X.dir && porExportar().length ? [{ t: `Exportar y limpiar (${fmtN(porExportar().length)})`, cls: 'primary', fn: async () => { await exportAndClear(); } }] : []),
-        ...(supported() ? [{ t: X.dir ? 'Cambiar carpeta' : 'Conectar carpeta', fn: async () => { await connect(false); } }] : []),
+        ...(supported() && (!X.dir || qxCan('carpeta')) ? [{ t: X.dir ? 'Cambiar carpeta' : 'Conectar carpeta', fn: async () => { await connect(false); } }] : []), // V 14.4: cambiar carpeta con el permiso «Reelegir carpeta»
         ...(X.dir && jget(KX.xpend, []).length ? [{ t: 'Descartar cambios a filas', cls: 'danger', fn: async () => { if (!(await confirmBox('Descartar cambios', '<div>Se descartan las ediciones y eliminaciones de filas que no se pudieron enviar. Los archivos quedan como están.</div>', 'Descartar'))) return false; jset(KX.xpend, []); X.cache = []; X.sigs = {}; await sync({ ask: true }); } }] : []),
         ...(X.dir ? [{ t: 'Enviar y actualizar ahora', cls: 'primary', fn: async () => { await sync({ ask: true }); toast(X.state === 'ok' ? 'Base actualizada' : 'Revisa la conexión', X.state === 'ok' ? 'ok' : 'warn'); } }] : []),
       ] });
@@ -396,6 +502,7 @@
     return wb;
   }
   async function saveCapture(rows, label) {
+    if (typeof xlsOk === "function" && !xlsOk()) return false; // V 14.9
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
     const name = `QORVEX_captura_${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()}_${p(d.getHours())}${p(d.getMinutes())}_${(ME && ME.emp) || 'tableta'}${label || ''}.xlsx`;
     const wb = bookOf(rows), bytes = new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx', compression: true }));
@@ -438,19 +545,34 @@
   window.QXexport = exportAndClear;
 
   /* ---------- Conectar carpeta ---------- */
+  // V 14.7: respaldo del ecosistema. Acomoda los duplicados que versiones anteriores dejaron en la raíz
+  // y, si en otro equipo se purgó o restauró (época nueva), descarta capturas pendientes y copias locales.
+  async function prepRaiz(root) {
+    const R = window.QXRespaldo; if (!R || !root) return false;
+    try { const n = await R.acomodarRaiz(root); if (n) console.info('QORVEX: carpetas de la raíz acomodadas en Manager Sequence', n); } catch (e) { console.warn('acomodar raíz', e); }
+    try {
+      return await R.revisarEpoca(root, 'mobile', () => {
+        ['vm_records', 'vm_changes', 'vm_seq', KX.snap, KX.last, KX.xpend, 'qx_bk'].forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* nada */ } });
+        try { sessionStorage.removeItem('vm_capture'); } catch (e) { /* nada */ }
+      });
+    } catch (e) { console.warn('época', e); return false; }
+  }
   async function connect(useSaved) {
     try {
-      if (!/^TAB\d{1,3}$/.test(devName())) { toast('Primero elige qué equipo es: TAB1 o TAB2', 'warn', 5000); return false; }
       let dir = useSaved ? await kv('dir') : null;
       if (dir && !(await perm(dir, true))) { toast('No se autorizó el acceso a la carpeta', 'warn'); return false; }
       if (!dir) dir = await window.showDirectoryPicker({ id: 'qorvex', mode: 'readwrite' });
       if (!(await perm(dir, true))) { toast('No se autorizó el acceso a la carpeta', 'warn'); return false; }
+      if (!(await QXcarpeta.alive(dir))) { toast(`La carpeta «${dir.name}» ya no está disponible. Elige la carpeta raíz QORVEX.`, 'warn', 7000); X.probe = 'gone'; return false; }
+      if (await prepRaiz(dir)) { try { await kv('dir', dir); } catch (e) { /* nada */ } location.reload(); return false; }
+      const workDir = await window.QXAuth.resolveWorkDir(dir, 'mobile', true);
       { const sn = jget(KX.snap, { folder: '' }); loadAll(); const n = pendN();
-        if (sn.folder && sn.folder !== dir.name && n && !(await confirmBox('Otra carpeta', `<div>Hay <b>${fmtN(n)}</b> captura(s) sin enviar de la carpeta <b>${esc(sn.folder)}</b>.</div><div>¿Las envío a <b>${esc(dir.name)}</b>? Si no, cancela y usa <b>Exportar y limpiar</b> antes de cambiar de carpeta.</div>`, 'Enviar a esta carpeta', false))) return false; }
-      X.dir = dir; try { await kv('dir', dir); } catch (e) { console.warn('No se pudo recordar la carpeta', e); }
-      await busyRun('Leyendo la carpeta Data Base…', () => sync({ ask: true, refresh: false }));
+        if (sn.folder && sn.folder !== workDir.name && n && !(await confirmBox('Otra carpeta', `<div>Hay <b>${fmtN(n)}</b> captura(s) sin enviar de la carpeta <b>${esc(sn.folder)}</b>.</div><div>¿Las envío a <b>${esc(workDir.name)}</b>? Si no, cancela y usa <b>Exportar y limpiar</b> antes de cambiar de carpeta.</div>`, 'Enviar a esta carpeta', false))) return false; }
+      X.rootDir = dir; X.dir = workDir; X.probe = 'ok'; try { await kv('dir', dir); } catch (e) { console.warn('No se pudo recordar la carpeta', e); }
+      dir = workDir;
+      await busyRun('Conectando carpeta…', async (step) => { await QXcarpeta.migrate(dir); step('Cargando planes y capturas…'); await sync({ ask: true, refresh: false }); });
       if (!X.cfg) toast('No se encontró Config_QORVEX.json: se usan los turnos y usuarios de esta tableta', 'warn', 6000);
-      if (X.state === 'ok' || X.state === 'pend') toast(`Conectado a ${dir.name} · ${devName()}`, 'ok');
+      if (X.state === 'ok' || X.state === 'pend') toast(`Conectado a ${dir.name}`, 'ok');
       return true;
     } catch (e) {
       if (e && e.name === 'AbortError') return false;
@@ -458,8 +580,7 @@
     }
   }
   async function busyRun(msg, fn) {
-    const b = document.createElement('div'); b.className = 'q-busy'; b.innerHTML = `<div><i></i>${esc(msg)}</div>`; document.body.append(b);
-    try { return await fn(); } finally { b.remove(); }
+    return QXportal.run(msg, fn); // V 13.07: portal con el engrane CH
   }
 
   /* ---------- Pantalla inicial: carpeta de trabajo ---------- */
@@ -468,21 +589,17 @@
     app().innerHTML = `<div class="login-page">${hero()}
       <div class="login-card"><form id="f" onsubmit="return false">
         ${avatar()}
-        <div class="l-head"><h2>Carpeta de trabajo</h2><div class="muted">Elige la carpeta compartida <b>Data Base</b>. Cada captura se guarda ahí en el TXT de este equipo.</div></div>
-        <div class="field"><label>Este equipo es</label>
-          <div class="seg q-dev">${['TAB1', 'TAB2'].map((d) => `<button type="button" data-dev="${d}" class="${devName() === d ? 'on' : ''}">${d}</button>`).join('')}</div>
-          <div class="muted" id="gDevF" style="font-size:12.5px;margin-top:6px"></div></div>
-        ${saved ? `<button class="btn primary xl" type="button" id="gRe">Reconectar «${esc(saved.name)}»</button><button class="btn xl" type="button" id="gPick">Elegir otra carpeta</button>`
+        <div class="l-head"><h2>Carpeta de trabajo</h2><div class="muted">Elige la carpeta raíz compartida <b>QORVEX</b> (se abrirá automáticamente <b>Manager Sequence</b>). Cada usuario guarda sus capturas en su propio TXT, sin importar el equipo.</div></div>
+        <div class="muted" style="font-size:12.5px;margin:0 0 12px;text-align:left">Al entrar, tus capturas se guardan en <b>Validation\\Validacion_&lt;No. empleado&gt;_aaaa-mm.txt</b> (y Sequence, Returns, Delivery). Ya no hay que elegir TAB1 o TAB2. Este equipo: <b>${esc(devLabel())}</b>.</div>
+        ${saved && X.probe === 'gone' ? `<div class="banner warn" style="margin:0 0 10px"><div>La carpeta <b>«${esc(saved.name)}»</b> ya no está disponible (se movió, se renombró o no está sincronizada). Elige la carpeta Data Base.</div></div>` : ''}
+        ${saved && X.probe !== 'gone' ? `<button class="btn primary xl" type="button" id="gRe">Reconectar «${esc(saved.name)}»</button><p class="muted" style="font-size:12.5px;margin-top:8px">¿Otra carpeta (proyecto nuevo)? Un Supervisor / Admin la cambia ya dentro de QORVEX.</p>`
           : '<button class="btn primary xl" type="button" id="gPick">Seleccionar carpeta</button>'}
         <a href="#" id="gSkip" class="muted l-help">Continuar sin carpeta (las capturas quedan pendientes)</a>
       </form></div></div>`;
     startClock();
-    const showDev = () => { $('#gDevF').innerHTML = devName() ? `Guardará en <b>${esc(fileOf('validacion'))}</b> y <b>${esc(fileOf('secuencia'))}</b>` : '<b>Elige TAB1 o TAB2</b> antes de conectar.'; $$('.q-dev button').forEach((b) => b.classList.toggle('on', b.dataset.dev === devName())); };
-    $$('.q-dev button').forEach((b) => (b.onclick = () => { if (devName() && devName() !== b.dataset.dev) return toast(`Este equipo ya es ${devName()}. Solo un Administrador lo cambia en CONFIG → Equipo.`, 'warn', 5000); try { localStorage.setItem(DEV_KEY, b.dataset.dev); } catch (e) {} showDev(); }));
-    showDev();
     const go = async (useSaved) => { const ok = await connect(useSaved); if (ok) { clearInterval(clockTimer); boot(); } };
     if ($('#gRe')) $('#gRe').onclick = () => go(true);
-    $('#gPick').onclick = () => go(false);
+    if ($('#gPick')) $('#gPick').onclick = () => go(false);
     $('#gSkip').onclick = (e) => { e.preventDefault(); clearInterval(clockTimer); setState('off'); boot(); };
   }
 
@@ -490,7 +607,7 @@
   const _loadAll = loadAll;
   window.loadAll = loadAll = function () {
     _loadAll();
-    { const b = idBase(); if (b && !((S.seq.r || 0) >= b && S.seq.r < b + 1e6)) S.seq.r = b; }
+    // V 14.5: ya no hay rangos por tableta (TAB1 = 1 000 000…): el siguiente ID se toma de la carpeta al sincronizar
     const now = Date.now();
     const local = (S.recs || []).filter((r) => r.src !== 'txt' && r.src !== 'xls' && !(r.exp && now - r.exp > EXP_DAYS * 864e5));
     if (local.length !== (S.recs || []).length) { try { localStorage.setItem(K.recs, JSON.stringify(local)); } catch (e) {} }
@@ -532,7 +649,7 @@
     const x = $('.x', bg); if (x) x.onclick = () => bg.remove();
     $$('.sup-b', bg).forEach((b) => (b.onclick = () => {
       const s = list.find((y) => y.emp === b.dataset.e); ssSet(SS.sup, { emp: s.emp, name: s.name });
-      bg.remove(); toast(`Supervisor: ${s.name}`, 'ok'); paintSup(); if (typeof TAB !== 'undefined' && TAB === 'cap' && $('#main')) renderCaptura();
+      bg.remove(); toast(`Supervisor: ${s.name}`, 'ok'); paintSup(); if (typeof TAB !== 'undefined' && TAB === 'cap' && $('#main')) showTab('cap');
     }));
   }
   function paintSup() {
@@ -550,36 +667,80 @@
     if (anchor) { anchor.insertAdjacentHTML('beforebegin', chipHtml()); $('#xlChip').onclick = () => { if (X.state === 'perm') sync({ ask: true }); else statusModal(); }; paint(); }
     const me = $('#meChip');
     if (me && sups().length) { me.insertAdjacentHTML('beforebegin', '<button class="chip sup" id="supChip" title="Cambiar de supervisor"><span class="k">Supervisor</span><span class="v" id="supV"></span></button>'); $('#supChip').onclick = () => supModal(false); paintSup(); }
-    if (sups().length && !supTxt()) setTimeout(() => supModal(true), 50);
+    // V 14.6: ya no se pide el supervisor al entrar; se pide al abrir una operación que registra (QXsupGate)
   };
 
   /* ---------- Sin supervisor no se captura ---------- */
   const _renderCaptura = renderCaptura;
-  window.renderCaptura = renderCaptura = function () {
-    if (supTxt() && sups().some((s) => `${s.emp} · ${s.name}` === supTxt())) return _renderCaptura();
+  /** V 14.6: true si ya hay supervisor; si no, muestra el aviso «Elige a tu supervisor» y devuelve false */
+  window.QXsupGate = function () {
+    if (supTxt() && sups().some((s) => `${s.emp} · ${s.name}` === supTxt())) return true;
     if (supTxt() && !sups().length) ssSet(SS.sup, null);
+    supWall();
+    return false;
+  };
+  window.renderCaptura = renderCaptura = function () {
+    if (QXsupGate()) return _renderCaptura();
+  };
+  function supWall() {
     const m = $('#main'), list = sups();
     m.innerHTML = `<div class="panel" style="max-width:720px;margin:30px auto;text-align:center">
       <h2>Elige a tu supervisor para empezar</h2>
-      ${list.length ? '<div class="muted" style="margin:8px 0 16px">No se puede validar ni secuenciar sin supervisor (encargado).</div><button class="btn primary xl" id="pickSup">Elegir supervisor</button>'
-        : `<div class="banner warn" style="margin-top:12px;text-align:left"><div>No hay supervisores en <b>${X.dir ? esc(X.dir.name) + ' / ' : ''}${CFG_FILE}</b>. Dalos de alta en <b>QORVEX (Motor) → CONFIG → Supervisores</b> y presiona <b>Guardar configuración</b>.${X.cfg && X.cfg.updated ? ` Última configuración leída: ${fDT(new Date(X.cfg.updated).getTime())}${X.cfg.by ? ` (${esc(X.cfg.by)})` : ''}.` : ''}</div></div><button class="btn primary xl" id="reSup" style="margin-top:14px">Volver a revisar</button>`}
+      ${list.length ? '<div class="muted" style="margin:8px 0 16px">Las operaciones (Validación, Secuencia, Devolución, Entregas, Mover y Foleado) quedan registradas con tu supervisor (encargado). Se elige una vez y sirve hasta que salgas.</div><button class="btn primary xl" id="pickSup">Elegir supervisor</button>'
+        : `<div class="banner warn" style="margin-top:12px;text-align:left"><div>No hay supervisores en <b>${X.dir ? esc(X.dir.name) + ' / Ajustes / ' : ''}${CFG_FILE}</b>. Dalos de alta en <b>QORVEX (Motor) → CONFIG → Supervisores</b> y presiona <b>Guardar configuración</b>.${X.cfg && X.cfg.updated ? ` Última configuración leída: ${fDT(new Date(X.cfg.updated).getTime())}${X.cfg.by ? ` (${esc(X.cfg.by)})` : ''}.` : ''}</div></div><button class="btn primary xl" id="reSup" style="margin-top:14px">Volver a revisar</button>`}
     </div>`;
     if ($('#pickSup')) $('#pickSup').onclick = () => supModal(false);
-    if ($('#reSup')) $('#reSup').onclick = async () => { if (!X.dir) return toast('Primero conecta la carpeta (chip Base)', 'warn'); await sync({ ask: true, refresh: false }); loadAll(); if (sups().length) { toast('Supervisores encontrados', 'ok'); renderCaptura(); if (!$('#supChip')) renderShell(); } else toast('Aún no hay supervisores guardados en la configuración', 'warn', 5000); };
+    if ($('#reSup')) $('#reSup').onclick = async () => { if (!X.dir) return toast('Primero conecta la carpeta (chip Base)', 'warn'); await sync({ ask: true, refresh: false }); loadAll(); if (sups().length) { toast('Supervisores encontrados', 'ok'); showTab('cap'); if (!$('#supChip')) renderShell(); } else toast('Aún no hay supervisores guardados en la configuración', 'warn', 5000); };
   };
 
-  /* ---------- CONFIG en la tableta: turnos y metas vienen del Motor ---------- */
+  /* ---------- CONFIG en la tableta (V 14.4: mismos apartados y permisos que QORVEX) ---------- */
   const _renderConfig = renderConfig;
   window.renderConfig = renderConfig = function () {
     _renderConfig();
-    if (!(S.cfg && S.cfg.fromMotor)) return;
-    const body = $('#shBody');
-    if (body) {
+    const body = $('#shBody'); if (!body) return;
+    const shPanel = body.closest('.panel'), title = shPanel.previousElementSibling;
+    const sub = title && title.querySelector('.sub'); if (sub) sub.textContent = 'Turnos, metas, permisos y usuarios · según los permisos de tu rol';
+    const P = QXperm, mst = isMaster(), conn = !!X.dir;
+
+    /* Permisos por rol: todos los ven; solo el Admin master los cambia */
+    shPanel.insertAdjacentHTML('beforebegin', `<div class="panel" id="cfgPerms"><div class="sec-head"><h2>Permisos por rol</h2><span class="muted">${mst ? 'Tú, como 👑 Admin master, los otorgas' : 'Solo lectura · los otorga el 👑 Admin master'}</span><span class="spacer"></span>${mst && conn ? `<button class="btn primary" id="pmSave">${ICON.check} Guardar permisos</button>` : ''}</div>
+      ${P.table(X.cfg && X.cfg.perms, mst && conn, 't')}
+      <div class="muted" style="font-size:12.5px;margin-top:8px">${P.NOTE} Aplica igual en QORVEX (Motor) y en todas las tabletas.${conn ? '' : ' Conecta la carpeta Data Base para cambiarlos.'}</div></div>`);
+    if ($('#pmSave')) $('#pmSave').onclick = async () => {
+      if (!isMaster()) return toast('Solo el Admin master otorga permisos', 'err');
+      try { await cfgEdit((c) => { c.perms = P.read($('#cfgPerms'), c.perms); }); toast('Permisos guardados. Aplican en QORVEX y en todas las tabletas.', 'ok', 5000); renderConfig(); }
+      catch (e) { toast(`No se pudieron guardar los permisos: ${explain(e)}`, 'err', 6000); }
+    };
+
+    /* Equipo (nombre de la tableta): permiso «Resto de la configuración» */
+
+    /* Turnos y metas: con permiso «Turnos y metas» se editan aquí y se guardan en Config_QORVEX.json */
+    const lock = (msg) => {
       $$('input', body).forEach((i) => { i.disabled = true; });
       $$('button', body).forEach((b) => b.remove());
       ['#shAdd', '#shSave'].forEach((id) => { const b = $(id); if (b) b.remove(); });
-      body.closest('.panel').insertAdjacentHTML('beforeend', `<div class="banner info" style="margin-top:10px"><div>Los turnos, días laborables, festivos, metas y supervisores se configuran en <b>QORVEX (Motor) → CONFIG</b> y llegan solos al conectar la carpeta${X.cfg && X.cfg.updated ? ` · última actualización ${fDT(new Date(X.cfg.updated).getTime())}` : ''}.</div></div>`);
-    }
+      shPanel.insertAdjacentHTML('beforeend', `<div class="banner info" style="margin-top:10px"><div>${msg}</div></div>`);
+    };
+    const upd = X.cfg && X.cfg.updated ? ` · última actualización ${fDT(new Date(X.cfg.updated).getTime())}` : '';
+    if (!qxCan('turnos')) return lock(`Tu rol no tiene el permiso <b>Turnos y metas</b> (lo otorga el 👑 Admin master). Los turnos llegan solos al conectar la carpeta${upd}.`);
+    if (!(S.cfg && S.cfg.fromMotor)) return; // sin configuración en la carpeta: se guardan en la tableta como antes
+    if (!conn) return lock(`Conecta la carpeta Data Base para cambiar los turnos${upd}.`);
+    shPanel.insertAdjacentHTML('beforeend', `<div class="muted" style="font-size:12.5px;margin-top:8px">Se guardan en <b>Data Base\\Ajustes\\${CFG_FILE}</b>: aplican en QORVEX (Motor) y en todas las tabletas. Días laborables, festivos y metas de contenedores se ajustan en QORVEX → CONFIG${upd}.</div>`);
+    $('#shSave').onclick = async () => {
+      if (!qxCan('turnos')) return toast('Sin permiso «Turnos y metas»', 'err');
+      const rows = $$('tr', body).map((tr) => { const g = (k) => (tr.querySelector(`[data-k="${k}"]`) || {}).value || ''; return { n: g('n').trim(), s: g('s'), e: g('e'), gv: Math.max(0, parseInt(g('gv'), 10) || 0), gs: Math.max(0, parseInt(g('gs'), 10) || 0) }; });
+      if (!rows.length || rows.some((x) => !x.n)) return toast('Cada turno necesita nombre', 'err');
+      if (uniq(rows.map((x) => x.n.toLowerCase())).length !== rows.length) return toast('Hay turnos con el mismo nombre', 'err');
+      if (rows.some((x) => !/^\d{2}:\d{2}$/.test(x.s) || !/^\d{2}:\d{2}$/.test(x.e))) return toast('Revisa las horas de inicio y fin', 'err');
+      try {
+        await cfgEdit((c) => {
+          const old = Array.isArray(c.shifts) ? c.shifts : [];
+          c.shifts = rows.map((x, i) => { const o = old.find((s) => s.n === x.n) || old[i] || {};
+            return { n: x.n, s: x.s, e: x.e, days: Array.isArray(o.days) ? o.days : [1, 2, 3, 4, 5], goals: { val: { jobs: x.gv, cont: +(o.goals?.val?.cont) || 0 }, seq: { jobs: x.gs, cont: +(o.goals?.seq?.cont) || 0 } } }; });
+        });
+        loadAll(); toast('Turnos y metas guardados en la carpeta. Aplican en QORVEX y en todas las tabletas.', 'ok', 5000); renderConfig();
+      } catch (e) { toast(`No se pudieron guardar los turnos: ${explain(e)}`, 'err', 6000); }
+    };
   };
 
   /* ---------- MI TURNO: mi productividad (resumen) ---------- */
@@ -654,15 +815,93 @@
     .mp-leg{display:flex;gap:16px;font-size:12.5px;margin-top:8px;opacity:.85}.mp-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}.mp-leg i.v{background:#22D3EE}.mp-leg i.s{background:#8B5CF6}`;
   document.head.append(css);
 
+  /* ---------- V 14.5: un usuario, un equipo (Data Base\Ajustes\Sesiones\<No. empleado>.json) ----------
+     - Al entrar: si el usuario tiene señal de otro equipo de hace menos de 10 min, se pregunta si se toma el control.
+     - Cada minuto se renueva la señal. Si otro equipo tomó el control después, este guarda lo pendiente y se bloquea.
+     - Al salir se libera. Sin carpeta conectada no se bloquea nada (no hay dónde avisar). */
+  const SESK = 'qx_ses';
+  const sesGet = () => { try { return JSON.parse(sessionStorage.getItem(SESK) || 'null'); } catch (e) { return null; } };
+  const sesSet = (v) => { try { if (v) sessionStorage.setItem(SESK, JSON.stringify(v)); else sessionStorage.removeItem(SESK); } catch (e) {} };
+  const sesObj = (emp, since) => { const d = QF.device(); return { emp: String(emp), dev: d.id, label: d.label, at: Date.now(), since }; };
+  let beatBusy = false, kicking = false;
+  async function sesOk() { return !!(X.dir && (await perm(X.dir, false))); }
+  const QXses = {
+    /** Antes de abrir la sesión: true = adelante · false = el usuario decidió no tomar el control */
+    async claim(u) {
+      if (!u || !(await sesOk().catch(() => false))) return true;
+      const s = await QF.sesRead(X.dir, u.emp);
+      if (QF.sesBusy(s, QF.device().id)) {
+        const min = Math.max(0, Math.round((Date.now() - (+s.at || 0)) / 60000));
+        const ok = await confirmBox('Sesión abierta en otro equipo', `<div>El usuario <b>${esc(u.name || u.emp)}</b> (No. ${esc(u.emp)}) está trabajando en el equipo <b>${esc(s.label || s.dev)}</b> (última señal hace ${min} min).</div><div>Si tomas el control aquí, ese equipo guarda lo que tenga pendiente y se bloquea con el aviso «Tu sesión se abrió en otro equipo».</div><div class="muted" style="font-size:12.5px">El aviso le llega a ese equipo en cuanto OneDrive sincronice (normalmente menos de 1-2 minutos).</div>`, 'Tomar el control aquí', false);
+        if (!ok) return false;
+      }
+      const since = Date.now();
+      try { await QF.sesWrite(X.dir, u.emp, sesObj(u.emp, since)); } catch (e) { console.warn('sesión', e); }
+      sesSet({ emp: String(u.emp), since });
+      return true;
+    },
+    /** Señal cada minuto; detecta si otro equipo tomó el control */
+    async beat() {
+      if (beatBusy || kicking || typeof ME === 'undefined' || !ME) return;
+      beatBusy = true;
+      try {
+        if (!(await sesOk())) return;
+        const me = sesGet(), dev = QF.device().id, s = await QF.sesRead(X.dir, ME.emp);
+        if (!me || me.emp !== String(ME.emp)) { // sesión de antes (recarga o versión anterior): se toma si está libre
+          if (QF.sesBusy(s, dev)) return QXses.kicked(s);
+          const since = Date.now(); sesSet({ emp: String(ME.emp), since }); await QF.sesWrite(X.dir, ME.emp, sesObj(ME.emp, since)); return;
+        }
+        if (s && !s.released && s.dev && s.dev !== dev && (+s.since || 0) >= me.since) return QXses.kicked(s); // otro equipo entró después
+        await QF.sesWrite(X.dir, ME.emp, sesObj(ME.emp, me.since));
+      } catch (e) { console.warn('sesión', e); }
+      finally { beatBusy = false; }
+    },
+    /** Otro equipo tomó el control: guarda lo pendiente y se bloquea */
+    async kicked(s) {
+      if (kicking) return; kicking = true;
+      try { await sync({ refresh: false }); } catch (e) { console.warn(e); }
+      sesSet(null);
+      try { logout(); } catch (e) { console.warn(e); } finally { kicking = false; }
+      const n = pendN();
+      modal({ title: 'Tu sesión se abrió en otro equipo', cls: 'danger', body: `<div class="banner warn"><div>Tu usuario se abrió en el equipo <b>${esc((s && (s.label || s.dev)) || 'otro')}</b>. Aquí se cerró la sesión para que no se capture en dos lugares a la vez.</div></div><div>${n ? `Quedan <b>${fmtN(n)}</b> captura(s) por enviar: se envían solas al reconectar.` : 'Lo capturado aquí ya está guardado en la carpeta.'}</div><div class="muted" style="font-size:12.5px">Si fuiste tú, sigue en el otro equipo. Si no, entra de nuevo aquí y toma el control.</div>`, buttons: [{ t: 'Entendido', cls: 'primary' }] });
+    },
+    /** Al salir: libera la sesión (solo si es de este equipo) */
+    async release(emp) {
+      try {
+        if (!emp || !(await sesOk())) return;
+        const s = await QF.sesRead(X.dir, emp);
+        if (s && s.dev === QF.device().id) await QF.sesWrite(X.dir, emp, { ...s, released: true, at: Date.now() });
+      } catch (e) { console.warn('sesión', e); }
+    },
+  };
+  window.QXses = QXses;
+  const _logout = logout;
+  window.logout = logout = function (...a) {
+    const emp = typeof ME !== 'undefined' && ME ? ME.emp : '';
+    if (emp && !kicking && sesGet()) QXses.release(emp);
+    sesSet(null);
+    return _logout(...a);
+  };
+  setInterval(() => QXses.beat(), 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') QXses.beat(); });
+
   /* ---------- Arranque ---------- */
   X.last = jget(KX.last, null);
   { const c = jget(KX.cfg, null); if (c) { X.cfg = c; } }
   if (!supported()) { setState('na'); boot(); }
   else {
     (async () => {
+      // V 13.07 (mismo criterio que el Motor): carpeta guardada + disponible + permiso → se conecta sola
+      QXcarpeta.persist();
       let saved = null; try { saved = await kv('dir'); } catch (e) {}
-      if (saved && devName() && ssGet(SS.sess, null) && (await saved.queryPermission({ mode: 'readwrite' })) === 'granted') { X.dir = saved; boot(); sync(); }
-      else gate();
+      X.probe = await QXcarpeta.probe(saved);
+      if (X.probe === 'ok') {
+        if (await prepRaiz(saved)) { location.reload(); return; }
+        const workDir = await window.QXAuth.resolveWorkDir(saved, 'mobile', true); // V 14.7: antes escribía en la raíz (duplicados)
+        X.rootDir = saved; X.dir = workDir;
+        if (ssGet(SS.sess, null)) { boot(); sync(); setTimeout(() => QXses.beat(), 1500); } // sesión abierta en esta pestaña: sigue igual (y revisa que no la hayan tomado en otro equipo)
+        else { await busyRun('Conectando carpeta…', async (step) => { await QXcarpeta.migrate(workDir); step('Cargando planes y capturas…'); await sync({ refresh: false }); }); boot(); }
+      } else gate(); // 'prompt' → Reconectar (se conserva la carpeta) · 'gone'/'none' → elegir carpeta
     })();
   }
   window.QXsync = sync; window.QXconnect = connect;

@@ -3,7 +3,7 @@
    QORVEX MOBILE · v13 — Inicio de sesión / registro, usuarios únicos y aviso legal
    © 2026 CH Industrial Solutions · Ing. Carlos Alberto Hernández Hernández
    - Usuarios: los de Config_QORVEX.json (los mismos de QORVEX Motor).
-     Roles: Administrador · Capturista · Validador. Cuenta maestra ADMIN.
+     Roles: Administrador · Supervisor · Capturista · Validador. Admin master = primer usuario.
    - Registrarse crea una cuenta PENDIENTE; un Administrador la aprueba.
    - Fondo del login: los wallpapers con marca CH (se elige en CONFIG).
    ===================================================================== */
@@ -11,7 +11,7 @@
   const WALL = { 1: 'img/fondo-login-1.jpg', 2: 'img/fondo-login-2.jpg' };
   const LEGAL = "<div class=\"lg-doc\"><p class=\"lg-ver\">Versión 1.0 · 17 de noviembre de 2026</p><h4>1. Titular y contacto</h4><p>QORVEX (QORVEX Motor y QORVEX MOBILE) es un software desarrollado por <b>CH Industrial Solutions</b>, cuyo titular es <b>Ing. Carlos Alberto Hernández Hernández</b>.</p><p>Contacto: charliealberth290116@outlook.es · Tel. 81 1537 7033 · General Escobedo, Nuevo León, México.</p><h4>2. Propiedad intelectual y derechos de autor</h4><p>© 2026 CH Industrial Solutions. Todos los derechos reservados. El código fuente, el diseño de pantallas, la lógica de procesos, los textos, el nombre y el logotipo de QORVEX, así como la marca y el logotipo de CH Industrial Solutions, son propiedad de su titular y están protegidos por la Ley Federal del Derecho de Autor y la Ley Federal de Protección a la Propiedad Industrial.</p><p>Se concede a la organización usuaria una licencia de uso no exclusiva e intransferible, limitada a su operación interna. No se permite copiar, modificar, distribuir, vender, sublicenciar ni publicar el software o su código, total o parcialmente, sin autorización por escrito del titular.</p><p>Los logotipos de terceras empresas que el administrador cargue en CONFIGURACIÓN pertenecen a sus respectivos dueños; su uso es responsabilidad de la organización que los carga.</p><h4>3. Licencias de terceros</h4><p>QORVEX no incluye código de terceros, salvo una librería de código abierto para leer y escribir archivos de Excel:</p><p><b>xlsx-js-style</b> (basada en SheetJS Community Edition) · Licencia Apache 2.0. Se incluye su aviso y licencia completa en el código fuente (js/lib/LICENSE-xlsx-js-style.txt). Esta licencia permite su uso comercial y no otorga derechos sobre el resto de QORVEX.</p><p>No se usan fuentes, imágenes ni servicios externos: el programa funciona en el navegador y guarda la información en la carpeta que elija la organización.</p><h4>4. Protección de datos personales</h4><p>QORVEX trata únicamente datos personales de identificación laboral: número de empleado, nombre, puesto o rol, y el registro de las capturas que cada persona realiza (fecha, hora, turno, supervisor). No se recaban datos sensibles, financieros ni patrimoniales.</p><p>La organización que opera QORVEX es la <b>responsable</b> del tratamiento de esos datos ante sus trabajadores y debe contar con su propio <b>Aviso de Privacidad</b>, conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares vigente (publicada en el DOF el 20 de marzo de 2025) y su reglamento. CH Industrial Solutions actúa como desarrollador del software y no recibe ni almacena esos datos.</p><p>Finalidad: control de la operación (validación, secuencia, productividad por turno, supervisor y persona). Los titulares pueden ejercer sus derechos de acceso, rectificación, cancelación y oposición (ARCO) ante la organización responsable.</p><h4>5. Privacidad y confidencialidad</h4><p>La información de producción (jobs, contenedores, planes, metas y productividad) es confidencial y pertenece a la organización usuaria. Los usuarios se obligan a no divulgarla ni extraerla fuera de los fines de su trabajo.</p><p>QORVEX no envía información a internet ni a servidores de CH Industrial Solutions: los datos se guardan solo en la carpeta compartida que la organización conecta (por ejemplo, SharePoint u OneDrive de la empresa).</p><h4>6. Autenticación y control de usuarios</h4><p>Cada persona entra con su número de empleado y contraseña. Las contraseñas se guardan cifradas (SHA-256) y nunca en texto legible.</p><p>Roles: <b>Administrador</b> (todo, incluida CONFIGURACIÓN y usuarios), <b>Capturista</b> (trabaja en QORVEX Motor y QORVEX MOBILE, sin ajustes) y <b>Validador</b> (captura validación y secuencia en QORVEX MOBILE y exporta; no entra a QORVEX Motor).</p><p>El auto-registro deja la cuenta <b>pendiente</b> hasta que un Administrador la aprueba y le asigna rol. Existe una cuenta maestra de soporte (ADMIN); la organización es responsable de restringir quién la conoce.</p><p>Las cuentas son personales e intransferibles. Toda captura, corrección y duplicado queda registrado con el usuario, fecha y hora.</p><h4>7. Seguridad informática</h4><p>Se recomienda usar QORVEX solo en equipos de la empresa con Windows, navegador Chrome o Edge actualizado y sesión de Windows protegida; mantener la carpeta compartida con permisos solo para el personal autorizado y con historial de versiones activo.</p><p>Las capturas se guardan solo agregando líneas al final de archivos de texto; nada se borra ni se reescribe. QORVEX Motor genera respaldos antes de reemplazar archivos de Excel. Solo una persona a la vez puede editar en QORVEX Motor y el modo Editor se cierra tras 30 minutos sin movimiento.</p><p>La seguridad de la red, de los equipos, de la carpeta compartida y de las cuentas de Windows/Microsoft 365 corresponde a la organización usuaria.</p><h4>8. Términos de uso y responsabilidades</h4><p>Al iniciar sesión o registrarse, el usuario acepta estos términos. El software se entrega \"tal cual\"; CH Industrial Solutions realiza su mejor esfuerzo para su correcto funcionamiento, pero no garantiza que esté libre de errores.</p><p>La organización y sus usuarios son responsables de la veracidad de lo capturado, de revisar los resultados antes de tomar decisiones y de conservar respaldos. CH Industrial Solutions no será responsable por pérdidas, paros, multas o daños derivados del uso indebido, de fallas de equipos, de red o de la carpeta compartida, ni de cambios hechos al software por terceros.</p><p>Queda prohibido intentar vulnerar el control de acceso, alterar archivos de datos manualmente o usar el software para fines distintos a la operación autorizada.</p><h4>9. Propiedad de la información y bases de datos</h4><p>Los datos capturados y los archivos de la carpeta \"Data Base\" (TXT, Excel y Config_QORVEX.json) son propiedad de la organización usuaria. CH Industrial Solutions no tiene acceso a ellos salvo que la organización lo autorice para soporte.</p><p>La estructura de los archivos, sus columnas y la lógica de cruce forman parte de la propiedad intelectual de QORVEX.</p><h4>10. Cumplimiento normativo</h4><p>Marco aplicable de referencia: Ley Federal del Derecho de Autor; Ley Federal de Protección a la Propiedad Industrial; Ley Federal de Protección de Datos Personales en Posesión de los Particulares y su reglamento; Ley Federal del Trabajo en lo relativo a la información del personal; y las políticas internas de la organización usuaria.</p><p>Este texto es una base informativa y <b>no sustituye la revisión de un abogado</b>. Antes de usar QORVEX con personal o en un entorno externo, la organización debe publicar su Aviso de Privacidad formal y validar estos términos con su área legal.</p><h4>11. Documentación, mantenimiento y trazabilidad</h4><p>El código fuente incluye README, este documento legal y el aviso de licencias de terceros. Cada versión se identifica con su número (por ejemplo, V 12) y fecha.</p><p>Trazabilidad: cada registro lleva ID, equipo (TAB1, TAB2, MOTOR), usuario, supervisor, fecha y hora, movimiento (Alta, Edición, Baja) y, en su caso, motivo de duplicado; las correcciones del Motor guardan el valor anterior y el nuevo; la configuración guarda quién y cuándo la cambió.</p><p>El mantenimiento, las mejoras y el soporte se acuerdan con CH Industrial Solutions por escrito.</p></div>";
   const FOOT = '© 2026 CH Industrial Solutions · Todos los derechos reservados';
-  const PUESTO = { admin: 'Supervisor / Admin', capturista: 'Capturista', validador: 'Validador' };
+  const PUESTO = QXperm.ROLE_N; // V 14.4: Administrador · Supervisor · Capturista · Validador (js/permisos.js)
   const wallN = () => { let n = 1; try { n = +(localStorage.getItem('qx_wall') || (S.cfg && S.cfg.wall) || 1); } catch (e) {} return n === 2 ? 2 : 1; };
   const cfgQ = () => (window.QX && QX.cfg) || null;
 
@@ -63,12 +63,33 @@
     (prefill ? fi.pw : fi.emp).focus();
     fi.onsubmit = async (e) => {
       e.preventDefault(); loadAll();
-      const emp = norm(fi.emp.value), u = S.users.find((x) => x.emp === emp), err = $('#eIn'), pwv = fi.pw.value; err.textContent = '';
+      const emp = norm(fi.emp.value), err = $('#eIn'), pwv = fi.pw.value; err.textContent = '';
       if (emp === MASTER) { err.textContent = 'No. de empleado o contraseña incorrectos.'; return; }
-      const pend = cfgQ() && (cfgQ().users || []).find((x) => String(x.emp).toUpperCase() === emp && x.status === 'pendiente');
-      if (!u && pend) { err.textContent = 'Tu cuenta está pendiente: un Administrador debe aprobarla.'; return; }
-      if (!u || !(await QXsec.pwOk(emp, pwv, u.pw))) { err.textContent = 'No. de empleado o contraseña incorrectos.'; fi.pw.value = ''; fi.pw.focus(); beep('err'); return; }
-      if (!u.active) { err.textContent = 'Usuario desactivado. Consulta a un Supervisor / Admin.'; return; }
+      const rootDir = window.QX && (QX.rootDir || QX.dir);
+      if (!rootDir || !window.QXAuth) { err.textContent = 'Conecta primero la carpeta raíz QORVEX.'; return; }
+      const res = await window.QXAuth.login(rootDir, emp, pwv, 'mobile');
+      if (res.ok && window.QXperm && QXperm.setUser) QXperm.setUser(res.user, 'mobile'); // V 14.9: ajustes personales
+      if (!res.ok) {
+        if (res.canRequest) {
+          err.innerHTML = `${esc(res.msg)} <button type="button" class="btn sm primary" id="bReqMob" style="margin-left:6px">Solicitar acceso a Mobile</button>`;
+          $('#bReqMob').onclick = async () => {
+            try {
+              const sol = await window.QXAuth.solicitarAcceso(rootDir, { usuario: emp, password: pwv, programa: 'mobile' });
+              toast(sol.msg, 'ok', 7000); err.textContent = sol.msg;
+            } catch (ex) { toast(ex.message, 'err'); }
+          };
+        } else { err.textContent = res.msg; }
+        fi.pw.value = ''; fi.pw.focus(); beep('err'); return;
+      }
+      const puesto = res.rol_programa === 'admin_master' ? 'admin' : res.rol_programa;
+      let u = S.users.find((x) => x.emp === emp);
+      if (!u) {
+        u = { emp: res.user.usuario, name: res.user.nombre, role: puesto === 'admin' ? 'admin' : 'verificador', pw: res.user.password_hash, pwAt: Date.now(), active: true, must: false, created: Date.now(), last: null, cfg: true, puesto };
+        S.users.push(u);
+      } else {
+        u.name = res.user.nombre; u.role = puesto === 'admin' ? 'admin' : 'verificador'; u.puesto = puesto; u.pw = res.user.password_hash; u.active = true;
+      }
+      save('users');
       if (window.QX && QX.dir) {
         const old = u.pw, adm = u.role === 'admin' || u.puesto === 'admin';
         (async () => {
@@ -80,17 +101,22 @@
           if (ph !== old || (!m && adm)) await QXcfgEdit((c) => { const cu = (c.users || []).find((x) => String(x.emp).toUpperCase() === emp); if (cu && cu.pw === old) cu.pw = ph; });
         })().catch((x) => console.warn('cifrado', x));
       }
+      // V 14.5: un usuario, un equipo. Si está abierto en otro equipo se pregunta si se toma el control aquí
+      if (window.QXses && !(await QXses.claim(u))) { err.textContent = 'Se conservó la sesión en el otro equipo.'; return; }
       const prevLast = u.last; u.last = Date.now(); save('users'); LOGIN_PREV = prevLast;
       ME = u; ssSet(SS.sess, { emp: u.emp });
+      // V 14.7: respaldo diario del ecosistema (lo hace el primer programa que se abre en el día)
+      try { if (window.QXRespaldo) QXRespaldo.alEntrar(rootDir, { programa: 'mobile', usuario: u.name || u.emp, master: isMaster() || (res.user && res.user.rol_global === 'admin_master') }); } catch (x) { console.warn('respaldo', x); }
       clearInterval(clockTimer);
       if (u.must) return renderChangePw(true);
-      CAP = null; ssSet(SS.cap, null); TAB = 'cap';
+      CAP = null; ssSet(SS.cap, null); TAB = 'cap'; SCAN_VIEW = 'menu';
       flashThen(() => showWelcome(u, renderShell, prevLast));
     };
     fu.onsubmit = async (e) => {
       e.preventDefault(); const er = $('#eUp'); er.textContent = '';
       const emp = fu.emp.value.trim().toUpperCase(), name = fu.name.value.trim(), pw = fu.pw.value;
-      if (!window.QX || !QX.dir) return (er.textContent = 'Para registrarte, la tableta debe estar conectada a la carpeta Data Base.');
+      const rootDir = window.QX && (QX.rootDir || QX.dir);
+      if (!rootDir || !window.QXAuth) return (er.textContent = 'Para registrarte, conecta primero la carpeta raíz QORVEX.');
       if (!/^[A-Z0-9_-]{2,15}$/.test(emp)) return (er.textContent = 'Número de empleado: 2 a 15 letras o números.');
       if (emp === MASTER) return (er.textContent = 'Ese usuario está reservado.');
       if (name.length < 3) return (er.textContent = 'Escribe tu nombre completo.');
@@ -98,14 +124,8 @@
       if (pw !== fu.pw2.value) return (er.textContent = 'Las contraseñas no coinciden.');
       if (!fu.ok.checked) return (er.textContent = 'Debes aceptar el aviso legal y los términos de uso.');
       try {
-        const ph = await QXsec.pwMake(emp, pw); let first = false;
-        await QXcfgEdit((c) => {
-          if (c.users.some((x) => String(x.emp).toUpperCase() === emp)) throw new Error('Ese número de empleado ya está registrado.');
-          first = !QX.master && !c.users.some((x) => x.role === 'admin' && x.status !== 'pendiente' && x.active !== false && x.pw);
-          c.users.push({ emp, name, role: first ? 'admin' : 'validador', pw: ph, pwAt: Date.now(), must: false, active: true, status: first ? 'activo' : 'pendiente', created: Date.now(), by: `${first ? 'Configuración inicial' : 'Registro'} · QORVEX MOBILE ${devName()}` });
-        });
-        if (first && !(await QXsec.readMaster(QX.dir))) { await QXsec.writeMaster(QX.dir, { emp, name, pw: ph }); QX.master = await QXsec.readMaster(QX.dir); }
-        fu.reset(); toast(first ? 'Admin master creado. Ya puedes iniciar sesión.' : 'Registro enviado. Un Supervisor / Admin debe aprobar tu cuenta.', 'ok', 7000); go(0); fi.emp.value = emp;
+        const res = await window.QXAuth.solicitarAcceso(rootDir, { usuario: emp, nombre: name, password: pw, programa: 'mobile' });
+        fu.reset(); toast(res.msg, 'ok', 7000); go(0); fi.emp.value = emp;
       } catch (x) { er.textContent = x.message || String(x); }
     };
   };
@@ -113,10 +133,13 @@
   /* ---------- CONFIG → Usuarios (misma lista que QORVEX Motor) ---------- */
   window.renderUsers = renderUsers = function () {
     const box = $('#cfgUsers'); if (!box) return;
+    // V 14.4: usuarios con el permiso «Usuarios»; fondo del inicio con «Resto de la configuración»
+    const pU = qxCan('usuarios'), pC = qxCan('config');
+    if (!pU && !pC) { box.remove(); return; }
     const c = cfgQ();
     if (!c || !window.QX || !QX.dir) { box.innerHTML = '<div class="panel"><div class="sec-head"><h2>Usuarios</h2></div><div class="banner warn"><div>Conecta la carpeta Data Base para administrar los usuarios (son los mismos de QORVEX Motor).</div></div></div>'; return; }
     const us = c.users || [], pend = us.filter((u) => u.status === 'pendiente').length;
-    box.innerHTML = `<div class="panel"><div class="sec-head"><h2>Usuarios · QORVEX y QORVEX MOBILE</h2><span class="muted">Una sola lista para los dos programas</span>${pend ? `<span class="badge warn">${pend} solicitud(es)</span>` : ''}<span class="spacer"></span><button class="btn primary sm" id="uNew">+ Agregar usuario</button></div>
+    box.innerHTML = `${pU ? `<div class="panel"><div class="sec-head"><h2>Usuarios · QORVEX y QORVEX MOBILE</h2><span class="muted">Una sola lista para los dos programas</span>${pend ? `<span class="badge warn">${pend} solicitud(es)</span>` : ''}<span class="spacer"></span><button class="btn primary sm" id="uNew">+ Agregar usuario</button></div>
       <div class="table-wrap"><table class="t"><tr><th>No. empleado</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Activo</th><th></th></tr>
         ${us.map((u, i) => { const mst = QX.master && String(u.emp).toUpperCase() === QX.master.emp; return `<tr><td><b>${esc(u.emp)}</b></td><td>${esc(u.name)}${mst ? ' <span class="badge ok">👑 Admin master</span>' : ''}</td>
           <td><select class="input" data-ur="${i}" ${mst ? 'disabled' : ''}>${Object.entries(PUESTO).map(([k, t]) => `<option value="${k}" ${(u.role === k || (k === 'validador' && !PUESTO[u.role])) ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
@@ -124,9 +147,9 @@
           <td><input type="checkbox" data-ua="${i}" ${u.active !== false ? 'checked' : ''} ${mst ? 'disabled' : ''}></td>
           <td style="white-space:nowrap">${mst ? '<span class="muted">Solo él cambia su contraseña</span>' : `<button class="btn sm" data-upw="${i}">Contraseña</button> <button class="btn sm danger" data-udel="${i}" title="${u.status === 'pendiente' ? 'Rechazar' : 'Quitar'}">${ICON.trash}</button>`}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Sin usuarios dados de alta.</td></tr>'}
       </table></div>
-      <div class="muted" style="font-size:12.5px;margin-top:8px">Supervisor / Admin: todo, corrige cualquier captura y aparece en la lista de supervisores. Capturista y Validador: capturan y corrigen solo lo suyo.</div></div>
-      <div class="panel"><div class="sec-head"><h2>Fondo del inicio de sesión</h2><span class="muted">Con marca CH · aplica a QORVEX y QORVEX MOBILE</span></div>
-        <div class="walls-m">${[1, 2].map((n) => `<button type="button" class="wall-m ${wallN() === n ? 'on' : ''}" data-wall="${n}"><img src="${WALL[n]}" alt="Fondo ${n}"><span>Fondo ${n}</span></button>`).join('')}</div></div>`;
+      <div class="muted" style="font-size:12.5px;margin-top:8px">Administrador y Supervisor aparecen en la lista de supervisores. Lo que puede hacer cada rol (turnos, carpeta, ver o editar la captura de todos…) lo decide el 👑 Admin master en <b>Permisos por rol</b>, sin cambiar el puesto.</div></div>` : ''}
+      ${pC ? `<div class="panel"><div class="sec-head"><h2>Fondo del inicio de sesión</h2><span class="muted">Con marca CH · aplica a QORVEX y QORVEX MOBILE</span></div>
+        <div class="walls-m">${[1, 2].map((n) => `<button type="button" class="wall-m ${wallN() === n ? 'on' : ''}" data-wall="${n}"><img src="${WALL[n]}" alt="Fondo ${n}"><span>Fondo ${n}</span></button>`).join('')}</div></div>` : ''}`;
     const edit = async (fn, ok) => { try { await QXcfgEdit(fn); if (ok) toast(ok, 'ok'); } catch (e) { toast(e.message || String(e), 'err', 6000); } renderUsers(); };
     const at = (c2, i) => c2.users.find((x) => x.emp === us[i].emp);
     $$('[data-ur]', box).forEach((sel) => (sel.onchange = () => edit((c2) => { at(c2, +sel.dataset.ur).role = sel.value; }, 'Rol actualizado')));
@@ -138,7 +161,7 @@
       modal({ title: `Contraseña · ${esc(u.emp)}`, body: '<div class="field"><label>Contraseña nueva (mín. 4)</label><input class="input" type="password" id="np"></div><label class="lg-chk" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="nm" checked> Pedir que la cambie al entrar</label>',
         buttons: [{ t: 'Cancelar', fn: () => true }, { t: 'Asignar', cls: 'primary', fn: () => { const v = $('#np').value, m2 = $('#nm').checked; if (v.length < 4) { toast('Mínimo 4 caracteres', 'warn'); return false; } edit(async (c2) => { Object.assign(at(c2, +b.dataset.upw), { pw: await QXsec.pwMake(u.emp, v), pwAt: Date.now(), must: m2 }); }, 'Contraseña asignada'); return true; } }] });
     }));
-    $('#uNew').onclick = () => modal({ title: 'Agregar usuario', body: `<div class="field"><label>No. de empleado</label><input class="input" id="nE" maxlength="15"></div><div class="field"><label>Nombre</label><input class="input" id="nN" maxlength="60"></div>
+    if ($('#uNew')) $('#uNew').onclick = () => modal({ title: 'Agregar usuario', body: `<div class="field"><label>No. de empleado</label><input class="input" id="nE" maxlength="15"></div><div class="field"><label>Nombre</label><input class="input" id="nN" maxlength="60"></div>
         <div class="field"><label>Rol</label><select class="input" id="nR">${Object.entries(PUESTO).map(([k, t]) => `<option value="${k}" ${k === 'validador' ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Contraseña (mín. 4)</label><input class="input" type="password" id="nP"></div>`,
       buttons: [{ t: 'Cancelar', fn: () => true }, { t: 'Agregar', cls: 'primary', fn: () => {
         const emp = $('#nE').value.trim().toUpperCase(), name = $('#nN').value.trim(), pw = $('#nP').value, role = $('#nR').value;
