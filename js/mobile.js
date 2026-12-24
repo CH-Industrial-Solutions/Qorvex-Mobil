@@ -26,7 +26,7 @@ const TAB_ICO = {
   cfg: qsv('<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>'),
   sys: qsv('<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>'),
 };
-const qBrand = (sub) => `<img class="qm-d" src="${QM_D}" alt=""><img class="qm-l" src="${QM_L}" alt=""><div class="bt"><span class="bn">QORVE<i>X</i><b>MOBILE</b></span><small>${sub}</small></div>`;
+const qBrand = (sub) => `<span class="qx-cm cm-bn"><img class="qm-d" src="${QM_D}" alt=""><img class="qm-l" src="${QM_L}" alt=""></span><div class="bt"><span class="bn">QORVE<i>X</i><b>MOBILE</b></span><small>${sub}</small></div>`;
 const CH_LOGO = 'img/logo-ch.jpg';
 const COMPS = ['Switch Ch', 'Switch Gde', 'Llaves', 'BCM', 'Cluster', 'Arnés'];
 const MAX_REPEAT = { 'Switch Gde': 5 };                           // solo Switch Gde puede repetirse hasta 5 veces
@@ -409,11 +409,11 @@ function boot() {
 const hero = () => `
   <div class="login-hero">
     <div class="lh-top">
-      <div class="lh-brand"><img class="lh-sese" src="${CH_LOGO}" alt="CH Industrial Solutions"><span>CH INDUSTRIAL SOLUTIONS · AUTOMATION · DATA · LOGISTICS</span></div>
+      <div class="lh-brand"><span class="qx-cm cm-lh"><img class="lh-sese" src="${CH_LOGO}" alt="CH Industrial Solutions"></span><span>CONNECT · VALIDATE · SEQUENCE · OPTIMIZE</span></div>
     </div>
     <div class="lh-bot">
       <div class="login-clock" id="lclock"></div>
-      <div class="login-dev"><img src="${CH_LOGO}" alt=""><span><b>QORVEX</b> · Desarrollado por <b>CH Industrial Solutions</b></span></div>
+      <div class="login-dev"><span class="qx-cm cm-xs"><img src="${CH_LOGO}" alt=""></span><span>© 2026 <b>QORVEX</b></span></div>
     </div>
   </div>
   <div class="lp-glow g1"></div><div class="lp-glow g2"></div><div class="lp-glow g3"></div>`;
@@ -422,7 +422,7 @@ const L_ICON = {
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   id: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2.5"/><path d="M14 10h4M14 14h3"/></svg>',
 };
-const avatar = () => `<img class="l-logo" src="${Q_LOGO}" alt="QORVEX"><span class="l-mobile">MOBILE</span><div class="l-avatar"><svg viewBox="0 0 64 64"><circle cx="32" cy="24" r="12"/><path d="M10 58c2-12 11-18 22-18s20 6 22 18"/></svg></div>`;
+const avatar = () => `<span class="qx-cm c"><img class="l-logo" src="${Q_LOGO}" alt="QORVEX"></span><span class="l-mobile">MOBILE</span><div class="l-avatar"><svg viewBox="0 0 64 64"><circle cx="32" cy="24" r="12"/><path d="M10 58c2-12 11-18 22-18s20 6 22 18"/></svg></div>`;
 let clockTimer = null;
 function startClock() {
   clearInterval(clockTimer);
@@ -510,7 +510,7 @@ function showWelcome(u, then, prevLast) {
   const nm = String(u.name || u.emp).trim().toLowerCase().split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   const w = document.createElement('div'); w.className = 'welcome';
   w.innerHTML = `<div class="w-card">
-      <img class="w-logo" src="${Q_LOGO}" alt="QORVEX"><div class="w-brand">MOBILE · Validación y Secuencia</div>
+      <span class="qx-cm c cm-w"><img class="w-logo" src="${Q_LOGO}" alt="QORVEX"></span><div class="w-brand">MOBILE · Validación y Secuencia</div>
       <div class="w-hi">${hi},</div>
       <div class="w-nm">${esc(nm)}</div>
       <div class="w-meta">
@@ -520,7 +520,7 @@ function showWelcome(u, then, prevLast) {
       </div>
       <div class="w-load"><i></i></div>
     </div>
-    <div class="w-foot"><span>${now.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${pad(h)}:${pad(now.getMinutes())}</span><span>QORVEX MOBILE · CH Industrial Solutions</span></div>`;
+    <div class="w-foot"><span>${now.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${pad(h)}:${pad(now.getMinutes())}</span><span>© 2026 QORVEX</span></div>`;
   document.body.append(w);
   then();
   let done = false;
@@ -571,7 +571,7 @@ function viewMount() { return $('#hubBody') || $('#main'); }
 function renderShell() {
   app().innerHTML = `<div class="shell">
     <header class="topbar">
-      <div class="brand-name">${qBrand('VALIDACIÓN Y SECUENCIA · CH INDUSTRIAL SOLUTIONS')}</div>
+      <div class="brand-name">${qBrand('VALIDACIÓN Y SECUENCIA')}</div>
       <span class="spacer"></span>
       <a class="chip xlink" href="https://ch-industrial-solutions.github.io/QORVEX_SeqManager/" data-qxapp="QORVEX_MOTOR" data-local="../QORVEX/index.html" rel="noopener" title="Abrir QORVEX (Motor) en su propia ventana"><span class="k">Abrir</span><span class="v">QORVEX ↗</span></a>
       <button type="button" class="qx-thb" data-tsw title="${document.documentElement.dataset.theme === 'light' ? 'Modo Black' : 'Modo White'}" aria-label="${document.documentElement.dataset.theme === 'light' ? 'Cambiar a modo Black' : 'Cambiar a modo White'}"><svg class="sun" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M16 3.5v3.2M16 25.3v3.2M3.5 16h3.2M25.3 16h3.2M7.2 7.2l2.2 2.2M22.6 22.6l2.2 2.2M7.2 24.8l2.2-2.2M22.6 9.4l2.2-2.2"/></g></svg><svg class="moon" viewBox="0 0 32 32" aria-hidden="true"><path d="M19.5 6.5a10 10 0 1 0 6 16.9A11.5 11.5 0 0 1 19.5 6.5z" fill="currentColor"/><path d="M23 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor"/></svg></button>
@@ -597,7 +597,7 @@ function renderShell() {
       <button class="ss-btn" data-sv="fol">📋 Foleado</button>
     </div>
     <main class="main" id="main"></main>
-    <footer class="app-foot"><span class="ql">QORVEX MOBILE</span><span>CONNECT · VALIDATE · SEQUENCE · OPTIMIZE</span><span>|</span><img src="${CH_LOGO}" alt=""><span><b>CH Industrial Solutions</b> · Todos los derechos reservados</span></footer>
+    <footer class="app-foot"><span class="ql">QORVEX MOBILE</span><span>CONNECT · VALIDATE · SEQUENCE · OPTIMIZE</span><span>|</span><span class="qx-cm cm-xs"><img src="${CH_LOGO}" alt=""></span></footer>
   </div>`;
   const kbV = () => { $('#kbV').textContent = S.prefs.kb ? 'Visible' : 'Oculto (escáner)'; };
   kbV();
@@ -639,7 +639,7 @@ function showTab(id) {
   if (!TABS.some((t) => t.id === id)) id = 'cap';
   TAB = id;
   const bn = $('.brand-name');
-  if (bn) bn.innerHTML = qBrand(SCAN_VIEW === 'op' && ssGet(SS.capMode, 'validacion') === 'secuencia' ? 'SECUENCIADO DE COMPONENTES · CH INDUSTRIAL SOLUTIONS' : 'VALIDACIÓN Y SECUENCIA · CH INDUSTRIAL SOLUTIONS');
+  if (bn) bn.innerHTML = qBrand(SCAN_VIEW === 'op' && ssGet(SS.capMode, 'validacion') === 'secuencia' ? 'SECUENCIADO DE COMPONENTES' : 'VALIDACIÓN Y SECUENCIA');
 
   $$('#tabs .tab').forEach((b) => b.classList.toggle('on', b.dataset.t === id));
   syncScanSub();
@@ -1855,7 +1855,7 @@ function renderConfig() {
     <div class="panel" id="cfgUsers"></div>
     ${isMaster() && window.QX && QX.rootDir && window.QXRespaldo ? '<div class="panel" id="qxrPanel"></div>' : ''}
     <div class="panel"><div class="sec-head"><h2>Acerca de QORVEX MOBILE</h2></div>
-      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px;line-height:1.55"><img src="${CH_LOGO}" alt="CH Industrial Solutions" style="height:60px;width:auto;border-radius:10px;background:#fff;padding:4px">
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px;line-height:1.55"><span class="qx-cm"><img src="${CH_LOGO}" alt="CH Industrial Solutions" style="height:60px;width:auto;border-radius:10px;background:#fff;padding:4px"></span>
         <div><b>Desarrollado por CH Industrial Solutions</b><br>Titular: Ing. Carlos Alberto Hernández Hernández<br>charliealberth290116@outlook.es · 8115377033 · General Escobedo, Nuevo León, México</div></div></div>`;
   if ($('#qxrPanel')) QXRespaldo.panel($('#qxrPanel'), { raiz: QX.rootDir, programa: 'mobile', usuario: ME ? ME.name || ME.emp : '', master: true }); // V 14.7
   const body = $('#shBody');
