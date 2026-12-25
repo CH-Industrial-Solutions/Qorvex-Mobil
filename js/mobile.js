@@ -449,7 +449,7 @@ const app = () => $('#app');
 function renderSetup() {
   app().innerHTML = `<div class="login-page">${hero()}
     <div class="login-card"><form id="f" autocomplete="off" novalidate>
-      ${avatar()}<div><h2>Configuración inicial</h2><div class="muted">Carpeta nueva: aún no hay usuarios. Crea la cuenta del <b>Administrador</b>; se guarda en la carpeta (Config_QORVEX.json) y la ven el Motor y las demás tabletas.</div></div>
+      ${avatar()}<div><h2>Configuración inicial</h2><div class="muted">Carpeta nueva: aún no hay usuarios. Crea la cuenta del <b>Administrador</b>; se guarda en la carpeta (Config_QORVEX.json) y la ven el Manager y las demás tabletas.</div></div>
       <div class="field"><label>No. de empleado</label><input class="input" name="emp" autofocus><div class="msg"></div></div>
       <div class="field"><label>Nombre</label><input class="input" name="name"><div class="msg"></div></div>
       <div class="field"><label>Contraseña (mín. 4)</label><input class="input" name="pw" type="password"><div class="msg"></div></div>
@@ -620,7 +620,7 @@ function renderShell() {
   $$('#scanSub [data-op]').forEach((b) => (b.onclick = () => { ssSet(SS.capMode, b.dataset.op); SCAN_VIEW = 'op'; showTab('cap'); }));
   showTab(TAB);
 }
-/* Contexto para el módulo compartido de etiquetas (mismo código que QORVEX Motor) */
+/* Contexto para el módulo compartido de etiquetas (mismo código que QORVEX Manager) */
 const LBLCTX = {
   dir: () => (window.QX && QX.dir) || null, dev: () => (ME && QXfiles.safeId(ME.emp)) || devName() || 'TAB', /* V 14.5: el log de etiquetas es por usuario */ user: () => (ME ? { emp: ME.emp, name: ME.name } : null), isAdmin: () => isAdmin(), can: (k) => qxCan(k),
   cfg: () => (window.QX && QX.cfg) || null, toast: (m, t, ms) => toast(m, t, ms), confirm: (t, h, ok) => confirmBox(t, h, ok || 'Aceptar', false), ui: { panel: 'panel', head: 'sec-head' },
@@ -819,7 +819,7 @@ function renderConfigHub() {
   m.innerHTML = `<div class="qx-hub-bar">
     <button class="btn sm" id="hubBack">← Menú</button>
     <div class="qx-hub-tabs">${tabs.map(([k, lbl]) => `<button class="qx-hub-tab ${CFG_SUB === k ? 'on' : ''}" data-cs="${k}">${lbl}</button>`).join('')}</div>
-    <span class="spacer"></span><a class="btn sm cfg-motor" href="https://ch-industrial-solutions.github.io/QORVEX_SeqManager/" data-qxapp="QORVEX_MOTOR" data-local="../QORVEX/index.html" rel="noopener" title="Abrir QORVEX (Motor) en su propia ventana"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Abrir QORVEX (Motor)</span></a>
+    <span class="spacer"></span><a class="btn sm cfg-motor" href="https://ch-industrial-solutions.github.io/QORVEX_SeqManager/" data-qxapp="QORVEX_MOTOR" data-local="../QORVEX/index.html" rel="noopener" title="Abrir QORVEX Manager en su propia ventana"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Abrir QORVEX Manager</span></a>
   </div><div id="hubBody"></div>`; // V 14.9.12: «Abrir QORVEX» se movió aquí desde la barra superior
   $('#hubBack').onclick = () => { SCAN_VIEW = 'menu'; showTab('cap'); };
   $$('[data-cs]', m).forEach((b) => (b.onclick = () => { CFG_SUB = b.dataset.cs; renderConfigHub(); navRecord(); }));

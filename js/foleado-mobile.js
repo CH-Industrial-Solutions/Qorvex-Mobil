@@ -1,4 +1,4 @@
-/*! QORVEX MOBILE · Material Foleado (Urgente a Operación) compartido con Motor */
+/*! QORVEX MOBILE · Material Foleado (Urgente a Operación) compartido con Manager */
 (function () {
   const NAME = 'Material_Foleado.txt';
   const HEAD = ['Folio', 'Fecha', 'Hora', 'Job', 'Componente', 'Entrega', 'Recibe', 'Capturo'];
@@ -204,7 +204,7 @@
       const w = doPrint ? openWin() : null; // se abre ya (al tocar) para que el navegador no la bloquee
       if (doPrint && !w) return toast('Permite las ventanas emergentes para imprimir', 'warn');
       try {
-        await load(); // folios que otra tableta o el Motor acaban de guardar
+        await load(); // folios que otra tableta o el Manager acaban de guardar
         const folio = H().normFolio(DR.folio) || H().nextFolio(ST.rows);
         const used = ST.rows.filter((r) => r.folio === folio);
         if (used.length && !(await confirmBox('Folio ya usado', `<div>El folio <b>${escH(folio)}</b> ya tiene ${used.length} registro(s) (jobs ${[...new Set(used.map((r) => r.job))].map(escH).join(', ')}).</div><div>¿Agregar estos jobs al mismo folio?</div>`, 'Agregar al folio', false))) { if (w) w.close(); return; }

@@ -4,7 +4,7 @@
    QORVEX MOBILE · V 13.05 — Seguridad
    - Carpeta nueva: el primer registro es el Admin master (Data Base\Seguridad).
    - Config_QORVEX.json modificado fuera de QORVEX: se avisa (no bloquea).
-   - Cierre de sesión por inactividad (CONFIG del Motor → Seguridad).
+   - Cierre de sesión por inactividad (CONFIG del Manager → Seguridad).
    ===================================================================== */
 (function () {
   'use strict';
@@ -22,8 +22,16 @@
     if (help) help.textContent = '¿Olvidaste tu contraseña? Pide a un Supervisor / Admin que te asigne una nueva.';
     if (window.QX && QX.sealBad) fi.querySelector('p.muted').insertAdjacentHTML('afterend', `<div class="lg-note">⚠ ${TAMPER}</div>`);
     else if (needsFirst()) {
-      fi.querySelector('p.muted').insertAdjacentHTML('afterend', '<div class="lg-note">Carpeta nueva: el primero en registrarse será el <b>Admin master</b> (Supervisor / Admin).</div>');
-      if (fu) { fu.querySelector('h2').textContent = 'Configuración inicial'; fu.querySelector('p.muted').innerHTML = 'Carpeta nueva: esta cuenta será el <b>Admin master</b> (primer Supervisor / Admin).'; }
+      // V 14.9.22 (Mobile): la configuración local no tiene Admin master, pero manda lo que hay en las cuentas QORVEX compartidas
+      // (usuarios/cuentas): si ya existe alguna (creada en Manager, Mobile o Surtido), no es carpeta nueva.
+      const root = window.QX && (QX.rootDir || QX.dir);
+      const marca = () => {
+        if (!fi.isConnected) return;
+        fi.querySelector('p.muted').insertAdjacentHTML('afterend', '<div class="lg-note">Carpeta nueva: el primero en registrarse será el <b>Admin master</b> (Supervisor / Admin).</div>');
+        if (fu) { fu.querySelector('h2').textContent = 'Configuración inicial'; fu.querySelector('p.muted').innerHTML = 'Carpeta nueva: esta cuenta será el <b>Admin master</b> (primer Supervisor / Admin).'; }
+      };
+      if (window.QXAuth && root) QXAuth.needsFirst(root).then((v) => { if (v) marca(); }).catch(() => {});
+      else marca();
     }
   };
   /* Sin usuarios en la tableta: el mismo inicio de sesión (con registro del primer Supervisor / Admin) */

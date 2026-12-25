@@ -37,7 +37,7 @@
   td .qx-hint{font-size:11.5px}`;
   document.head.append(st);
 
-  /* ---------- CIAs (configuración del Motor) ---------- */
+  /* ---------- CIAs (configuración del Manager) ---------- */
   const DEF = { L1: '#2563EB', L2: '#16A34A', SATX: '#EA580C', TULSA: '#7C3AED', SAP: '#0D9488', TSC: '#DB2777' };
   const PAL = ['#2563EB', '#16A34A', '#EA580C', '#7C3AED', '#0D9488', '#DB2777', '#CA8A04', '#DC2626', '#0891B2', '#4F46E5', '#65A30D', '#9333EA'];
   const DEF_CIAS = [['L1', '011'], ['L2', '065'], ['SATX', '044'], ['TULSA', '014'], ['SAP', '002'], ['TSC', '498']];

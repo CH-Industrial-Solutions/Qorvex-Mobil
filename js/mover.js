@@ -3,7 +3,7 @@
    mover.js — V 14.1
    1. CAMBIO DE CONTENEDOR (pestaña MOVER): pasa jobs de un contenedor/rack a otro
       (Validación o Secuencia). Se guarda en Movimientos_<equipo>_<aaaa-mm>.txt (solo se agregan
-      líneas, con código de verificación). El Motor muestra el contenedor nuevo y el historial.
+      líneas, con código de verificación). El Manager muestra el contenedor nuevo y el historial.
    2. ESTÁNDAR DE EMPAQUE (aviso en Validación): con el Std pack del componente
       (QORVEX › CONFIG › Etiquetas) avisa si el contenedor viene completo de una CIA o mezclado.
       Solo avisa: no detiene ni cambia la captura.

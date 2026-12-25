@@ -6,7 +6,7 @@
      cualquier componente, con los cambios de contenedor aplicados) y no
      está entregada (ni en Entregas.xlsx ni en QORVEX).
    Al guardar: Delivery\EntregaCont_<usuario>_<aaaa-mm>.txt (ver entcont.js).
-   QORVEX Motor la muestra como ENTREGADO igual que Entregas.xlsx.
+   QORVEX Manager la muestra como ENTREGADO igual que Entregas.xlsx.
    ===================================================================== */
 (function () {
   'use strict';

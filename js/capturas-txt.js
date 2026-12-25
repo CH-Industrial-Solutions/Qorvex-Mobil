@@ -14,7 +14,7 @@
    - Nunca se reescribe un archivo: cada movimiento AGREGA una línea al final
      con su ID y Movimiento (Alta / Edición / Baja). Al leer, el último
      movimiento de cada ID es el que vale.
-   - Lee Config_QORVEX.json (lo escribe QORVEX Motor): turnos, metas, días
+   - Lee Config_QORVEX.json (lo escribe QORVEX Manager): turnos, metas, días
      laborables, festivos, supervisores y usuarios.
    - Si no se puede escribir (sin permiso, sin red), lo capturado queda en
      "pendientes" en la tableta y se reintenta; nunca se pierde.
@@ -183,7 +183,7 @@
   async function readPlan() {
     if (typeof XLSX === 'undefined') return;
     let hit = null;
-    // V 13.08: el Motor guarda el Planes en Planes_Generales.txt (tiene prioridad); si no existe, el Excel de antes
+    // V 13.08: el Manager guarda el Planes en Planes_Generales.txt (tiene prioridad); si no existe, el Excel de antes
     for await (const [n, h] of X.dir.entries()) if (h.kind === 'file' && (/^planes_generales\.txt$/i.test(n) || (/^planes?.*\.xls[xmb]?$/i.test(n) && !(hit && /\.txt$/i.test(hit.n)) && (!hit || /general/i.test(n))))) hit = { n, h };
     if (!hit) { X.plan = null; X.planCia = null; return; }
     const f = await hit.h.getFile(), sig = `${hit.n}|${f.lastModified}|${f.size}`; if (sig === X.planAt) return;
@@ -236,7 +236,7 @@
     return n;
   }
 
-  /* ---------- Configuración de QORVEX (Motor) ---------- */
+  /* ---------- Configuración de QORVEX Manager ---------- */
   async function readConfig() {
     try {
       const raw = await QXcarpeta.cfgRead(X.dir); // V 13.07: Data Base\Ajustes (o la raíz de versiones anteriores)
@@ -262,7 +262,7 @@
     { n: 'Tarde', s: '15:00', e: '22:30', days: [1, 2, 3, 4, 5], goals: { val: { jobs: 0, cont: 0 }, seq: { jobs: 0, cont: 0 } } },
     { n: 'Noche', s: '22:30', e: '07:00', days: [1, 2, 3, 4, 5], goals: { val: { jobs: 0, cont: 0 }, seq: { jobs: 0, cont: 0 } } }],
     supervisors: [], users: [], holidays: [], motor: { idleMin: 30 } });
-  /** Usuarios creados o cambiados en la tableta → Config_QORVEX.json (así el Motor y las otras tabletas los ven) */
+  /** Usuarios creados o cambiados en la tableta → Config_QORVEX.json (así el Manager y las otras tabletas los ven) */
   const usig = (a) => JSON.stringify(a.map((u) => [u.emp, u.name, u.role === 'verificador' ? 'v' : 'a', u.pw, u.active !== false, !!u.must]).sort());
   async function pushUsers() {
     if (!X.dir || !(await perm(X.dir, false))) return;
@@ -307,7 +307,7 @@
     X.cfg = c;
     const cfg = lsGet(K.cfg, null) || JSON.parse(JSON.stringify(DEF_CFG));
     cfg.shifts = c.shifts.map((x) => ({ n: x.n, s: x.s, e: x.e, days: x.days || [1, 2, 3, 4, 5], gv: +(x.goals?.val?.jobs) || 0, gs: +(x.goals?.seq?.jobs) || 0, gvc: +(x.goals?.val?.cont) || 0, gsc: +(x.goals?.seq?.cont) || 0 }));
-    // V 14.4: supervisores = usuarios con rol Supervisor o Administrador (más los de la lista anterior mientras el Motor no la migre)
+    // V 14.4: supervisores = usuarios con rol Supervisor o Administrador (más los de la lista anterior mientras el Manager no la migre)
     { const ad = (c.users || []).filter((u) => QXperm.isSupRole(u.role) && u.active !== false && u.status !== 'pendiente').map((u) => ({ emp: String(u.emp).toUpperCase(), name: u.name, active: true }));
       (c.supervisors || []).filter((x) => x.active !== false && !ad.some((a) => a.emp === String(x.emp).toUpperCase())).forEach((x) => ad.push({ emp: String(x.emp).toUpperCase(), name: x.name, active: true }));
       cfg.supervisors = ad; }
@@ -475,7 +475,7 @@
       <div class="table-wrap"><table class="t"><tr><th>Tipo</th><th>Tus archivos</th><th>Registros</th><th>Pendientes</th></tr>
         ${Object.entries(ROLES).map(([k, R]) => `<tr><td>${R.t}</td><td><b>${(X.files[k] || []).map(esc).join('<br>') || esc(fileOf(k)) + ' <span class="muted">(se crea al guardar)</span>'}</b></td><td>${X.counts[k] != null ? fmtN(X.counts[k]) : '—'}</td><td>${det(k)}</td></tr>`).join('')}
       </table></div>
-      <div class="banner info"><div>Cada captura se <b>agrega al final</b> del TXT del mes (separado por tabulador) con su ID. Editar fila, Eliminar fila o Limpiar <b>también agregan una línea</b> (Edición / Baja): nunca se borra ni se reescribe nada. ${X.cfg ? `Turnos, metas y supervisores vienen de QORVEX (Motor)${X.cfg.updated ? ` · actualizados ${fDT(new Date(X.cfg.updated).getTime())}` : ''}.` : 'Aún no hay Config_QORVEX.json en la carpeta.'}</div></div>`,
+      <div class="banner info"><div>Cada captura se <b>agrega al final</b> del TXT del mes (separado por tabulador) con su ID. Editar fila, Eliminar fila o Limpiar <b>también agregan una línea</b> (Edición / Baja): nunca se borra ni se reescribe nada. ${X.cfg ? `Turnos, metas y supervisores vienen de QORVEX Manager${X.cfg.updated ? ` · actualizados ${fDT(new Date(X.cfg.updated).getTime())}` : ''}.` : 'Aún no hay Config_QORVEX.json en la carpeta.'}</div></div>`,
       buttons: [
         ...(exportados().length ? [{ t: `Volver a exportar (${fmtN(exportados().length)})`, fn: async () => { await reExport(); return false; } }] : []),
         ...(!X.dir && porExportar().length ? [{ t: `Exportar y limpiar (${fmtN(porExportar().length)})`, cls: 'primary', fn: async () => { await exportAndClear(); } }] : []),
@@ -691,7 +691,7 @@
     m.innerHTML = `<div class="panel" style="max-width:720px;margin:30px auto;text-align:center">
       <h2>Elige a tu supervisor para empezar</h2>
       ${list.length ? '<div class="muted" style="margin:8px 0 16px">Las operaciones (Validación, Secuencia, Devolución, Entregas, Mover y Foleado) quedan registradas con tu supervisor (encargado). Se elige una vez y sirve hasta que salgas.</div><button class="btn primary xl" id="pickSup">Elegir supervisor</button>'
-        : `<div class="banner warn" style="margin-top:12px;text-align:left"><div>No hay supervisores en <b>${X.dir ? esc(X.dir.name) + ' / Ajustes / ' : ''}${CFG_FILE}</b>. Dalos de alta en <b>QORVEX (Motor) → CONFIG → Supervisores</b> y presiona <b>Guardar configuración</b>.${X.cfg && X.cfg.updated ? ` Última configuración leída: ${fDT(new Date(X.cfg.updated).getTime())}${X.cfg.by ? ` (${esc(X.cfg.by)})` : ''}.` : ''}</div></div><button class="btn primary xl" id="reSup" style="margin-top:14px">Volver a revisar</button>`}
+        : `<div class="banner warn" style="margin-top:12px;text-align:left"><div>No hay supervisores en <b>${X.dir ? esc(X.dir.name) + ' / Ajustes / ' : ''}${CFG_FILE}</b>. Dalos de alta en <b>QORVEX Manager → CONFIG → Supervisores</b> y presiona <b>Guardar configuración</b>.${X.cfg && X.cfg.updated ? ` Última configuración leída: ${fDT(new Date(X.cfg.updated).getTime())}${X.cfg.by ? ` (${esc(X.cfg.by)})` : ''}.` : ''}</div></div><button class="btn primary xl" id="reSup" style="margin-top:14px">Volver a revisar</button>`}
     </div>`;
     if ($('#pickSup')) $('#pickSup').onclick = () => supModal(false);
     if ($('#reSup')) $('#reSup').onclick = async () => { if (!X.dir) return toast('Primero conecta la carpeta (chip Base)', 'warn'); await sync({ ask: true, refresh: false }); loadAll(); if (sups().length) { toast('Supervisores encontrados', 'ok'); showTab('cap'); if (!$('#supChip')) renderShell(); } else toast('Aún no hay supervisores guardados en la configuración', 'warn', 5000); };
@@ -709,7 +709,7 @@
     /* Permisos por rol: todos los ven; solo el Admin master los cambia */
     shPanel.insertAdjacentHTML('beforebegin', `<div class="panel" id="cfgPerms"><div class="sec-head"><h2>Permisos por rol</h2><span class="muted">${mst ? 'Tú, como 👑 Admin master, los otorgas' : 'Solo lectura · los otorga el 👑 Admin master'}</span><span class="spacer"></span>${mst && conn ? `<button class="btn primary" id="pmSave">${ICON.check} Guardar permisos</button>` : ''}</div>
       ${P.table(X.cfg && X.cfg.perms, mst && conn, 't')}
-      <div class="muted" style="font-size:12.5px;margin-top:8px">${P.NOTE} Aplica igual en QORVEX (Motor) y en todas las tabletas.${conn ? '' : ' Conecta la carpeta Data Base para cambiarlos.'}</div></div>`);
+      <div class="muted" style="font-size:12.5px;margin-top:8px">${P.NOTE} Aplica igual en QORVEX Manager y en todas las tabletas.${conn ? '' : ' Conecta la carpeta Data Base para cambiarlos.'}</div></div>`);
     if ($('#pmSave')) $('#pmSave').onclick = async () => {
       if (!isMaster()) return toast('Solo el Admin master otorga permisos', 'err');
       try { await cfgEdit((c) => { c.perms = P.read($('#cfgPerms'), c.perms); }); toast('Permisos guardados. Aplican en QORVEX y en todas las tabletas.', 'ok', 5000); renderConfig(); }
@@ -729,7 +729,7 @@
     if (!qxCan('turnos')) return lock(`Tu rol no tiene el permiso <b>Turnos y metas</b> (lo otorga el 👑 Admin master). Los turnos llegan solos al conectar la carpeta${upd}.`);
     if (!(S.cfg && S.cfg.fromMotor)) return; // sin configuración en la carpeta: se guardan en la tableta como antes
     if (!conn) return lock(`Conecta la carpeta Data Base para cambiar los turnos${upd}.`);
-    shPanel.insertAdjacentHTML('beforeend', `<div class="muted" style="font-size:12.5px;margin-top:8px">Se guardan en <b>Data Base\\Ajustes\\${CFG_FILE}</b>: aplican en QORVEX (Motor) y en todas las tabletas. Días laborables, festivos y metas de contenedores se ajustan en QORVEX → CONFIG${upd}.</div>`);
+    shPanel.insertAdjacentHTML('beforeend', `<div class="muted" style="font-size:12.5px;margin-top:8px">Se guardan en <b>Data Base\\Ajustes\\${CFG_FILE}</b>: aplican en QORVEX Manager y en todas las tabletas. Días laborables, festivos y metas de contenedores se ajustan en QORVEX → CONFIG${upd}.</div>`);
     $('#shSave').onclick = async () => {
       if (!qxCan('turnos')) return toast('Sin permiso «Turnos y metas»', 'err');
       const rows = $$('tr', body).map((tr) => { const g = (k) => (tr.querySelector(`[data-k="${k}"]`) || {}).value || ''; return { n: g('n').trim(), s: g('s'), e: g('e'), gv: Math.max(0, parseInt(g('gv'), 10) || 0), gs: Math.max(0, parseInt(g('gs'), 10) || 0) }; });
@@ -784,11 +784,11 @@
       <div class="panel"><div class="sec-head"><h2>Mis últimos 7 días</h2><span class="muted">jobs por día (el turno de noche cuenta para el día en que inicia)</span></div>
         <div class="mp-chart">${per.map((p) => `<div class="mp-col"><div class="mp-bars"><span class="n">${p.v + p.s ? fmtN(p.v + p.s) : ''}</span><div class="mp-b s" style="height:${(p.s / mx) * 100}%" title="Secuencia ${p.s}"></div><div class="mp-b v" style="height:${(p.v / mx) * 100}%" title="Validación ${p.v}"></div></div><small>${dn[new Date(`${p.d}T12:00:00`).getDay()]} ${p.d.slice(8)}</small></div>`).join('')}</div>
         <div class="mp-leg"><span><i class="v"></i>Validación</span><span><i class="s"></i>Secuencia</span></div></div>
-      <div class="muted" style="font-size:12.5px;margin-top:8px">La meta es del turno completo (todo el equipo). Aquí ves cuánto aportaste tú. El detalle por supervisor y por persona está en QORVEX (Motor) → PRODUCTIVIDAD.</div>`;
+      <div class="muted" style="font-size:12.5px;margin-top:8px">La meta es del turno completo (todo el equipo). Aquí ves cuánto aportaste tú. El detalle por supervisor y por persona está en QORVEX Manager → PRODUCTIVIDAD.</div>`;
   };
 
   // reintento automático
-  setInterval(() => { if (X.dir && !X.busy) sync({ refresh: false }); }, 60000); // también toma la configuración nueva del Motor
+  setInterval(() => { if (X.dir && !X.busy) sync({ refresh: false }); }, 60000); // también toma la configuración nueva del Manager
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && X.dir && !X.busy) sync(); });
 
   const css = document.createElement('style');
@@ -895,7 +895,7 @@
   if (!supported()) { setState('na'); boot(); }
   else {
     (async () => {
-      // V 13.07 (mismo criterio que el Motor): carpeta guardada + disponible + permiso → se conecta sola
+      // V 13.07 (mismo criterio que el Manager): carpeta guardada + disponible + permiso → se conecta sola
       QXcarpeta.persist();
       let saved = null; try { saved = await kv('dir'); } catch (e) {}
       X.probe = await QXcarpeta.probe(saved);
