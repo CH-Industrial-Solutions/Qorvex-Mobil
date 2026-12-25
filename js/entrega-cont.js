@@ -34,6 +34,7 @@
     const m = $('#main'); if (!m) return;
     const tot = st.list.reduce((a, r) => a + r.jobs, 0);
     m.innerHTML = `
+      <div class="qx-hub-bar"><button type="button" class="btn sm" id="ecBack">← Entregas</button><strong style="font-size:16px">Entrega por contenedor</strong></div>
       <div class="page-title"><h1>Entrega por contenedor</h1><div class="sub">Escanea las etiquetas que se entregan. Solo se aceptan etiquetas <b>activas</b>: con jobs capturados (de cualquier componente) y sin entregar. Queda registrado quién y cuándo.</div></div>
       <div class="panel ec">
         <div class="field"><label for="ecIn">1 · Escanea cada etiqueta de contenedor</label><input class="input big scan" id="ecIn" placeholder="Escanear etiqueta" ${scanAttrs()}><div class="msg"></div></div>
@@ -59,6 +60,7 @@
     $('#ecCom', m).oninput = (e) => { st.com = e.target.value; };
     $$('[data-rm]', m).forEach((b) => (b.onclick = () => { st.list.splice(+b.dataset.rm, 1); st.last = ''; renderEntCont(); }));
     $('#ecClr', m).onclick = () => { st.list = []; st.last = ''; renderEntCont(); };
+    $('#ecBack', m).onclick = () => { window.SCAN_VIEW = 'ents'; showTab('cap'); }; // V 14.9.12: regresa al submenú de Entregas
     $('#ecGo', m).onclick = save;
     $$('[data-cx]', m).forEach((b) => (b.onclick = () => cancelAsk(HIST[+b.dataset.cx])));
     setTimeout(() => inp.focus(), 30);

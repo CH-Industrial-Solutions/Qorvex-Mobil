@@ -643,7 +643,7 @@
     const bg = document.createElement('div'); bg.className = 'modal-bg q-sup';
     const cur = curSup();
     bg.innerHTML = `<div class="modal wide" role="dialog" aria-modal="true"><header><h3>¿Quién es tu supervisor en este turno?</h3>${force ? '' : '<button class="x" aria-label="Cerrar">&times;</button>'}</header>
-      <div class="body"><div class="muted" style="margin-bottom:10px">Tus capturas quedarán registradas con este supervisor. Lo puedes cambiar después tocando <b>Supervisor</b> en la barra superior.</div>
+      <div class="body"><div class="muted" style="margin-bottom:10px">Tus capturas quedarán registradas con este supervisor. Lo puedes cambiar después tocando la <b>S</b> en la barra superior.</div>
       <div class="sup-grid">${list.map((s) => `<button type="button" class="sup-b ${cur && cur.emp === s.emp ? 'on' : ''}" data-e="${esc(s.emp)}"><b>${esc(s.name)}</b><small>No. ${esc(s.emp)}</small></button>`).join('')}</div></div></div>`;
     document.body.append(bg);
     const x = $('.x', bg); if (x) x.onclick = () => bg.remove();
@@ -652,21 +652,25 @@
       bg.remove(); toast(`Supervisor: ${s.name}`, 'ok'); paintSup(); if (typeof TAB !== 'undefined' && TAB === 'cap' && $('#main')) showTab('cap');
     }));
   }
+  /** V 14.9.12: el supervisor es un botón «S»: al pasar el cursor se ve el nombre y al tocarlo se cambia */
   function paintSup() {
-    const v = $('#supV'); if (!v) return;
-    const s = curSup(); v.textContent = s ? s.name : 'Elegir'; $('#supChip').dataset.s = s ? 'ok' : 'warn';
+    const b = $('#supChip'); if (!b) return;
+    const s = curSup();
+    b.dataset.s = s ? 'ok' : 'warn';
+    b.title = s ? `Supervisor: ${s.name} (No. ${s.emp}) · tocar para cambiar` : 'Supervisor sin elegir · tocar para elegir';
+    b.setAttribute('aria-label', b.title);
   }
   window.QXsup = supModal;
 
   const _renderShell = renderShell;
   window.renderShell = renderShell = function () {
     _renderShell();
-    const anchor = $('#sndChip') || $('#kbChip');
+    const anchor = $('#meChip') || $('#sndChip'); // V 14.9.12: Base va junto al usuario (los íconos quedan juntos)
     const tabs = $('#tabs');
     if (tabs) { tabs.insertAdjacentHTML('afterend', `<div class="q-off" id="qOff" hidden><span id="qOffT"></span><button class="btn primary sm" id="qOffB" type="button">${ICON.dl} Exportar y limpiar</button></div>`); $('#qOffB').onclick = exportAndClear; }
     if (anchor) { anchor.insertAdjacentHTML('beforebegin', chipHtml()); $('#xlChip').onclick = () => { if (X.state === 'perm') sync({ ask: true }); else statusModal(); }; paint(); }
     const me = $('#meChip');
-    if (me && sups().length) { me.insertAdjacentHTML('beforebegin', '<button class="chip sup" id="supChip" title="Cambiar de supervisor"><span class="k">Supervisor</span><span class="v" id="supV"></span></button>'); $('#supChip').onclick = () => supModal(false); paintSup(); }
+    if (me && sups().length) { me.insertAdjacentHTML('beforebegin', '<button type="button" class="chip ico-chip sup-s" id="supChip"><b>S</b></button>'); $('#supChip').onclick = () => supModal(false); paintSup(); } // V 14.9.12: supervisor como botón «S» (cabe todo en una banda)
     // V 14.6: ya no se pide el supervisor al entrar; se pide al abrir una operación que registra (QXsupGate)
   };
 

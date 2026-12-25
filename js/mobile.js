@@ -11,6 +11,20 @@ const QM_L = 'img/q-claro.png';
 const HERO_D = 'img/almacen-oscuro.jpg';
 const HERO_L = 'img/almacen-claro.jpg';
 const qsv = (d, f) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" ${f ? 'fill="currentColor" stroke="none"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
+/* V 14.9.12: íconos de las tarjetas del menú de Operaciones (línea, color de cada operación) */
+const opi = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const OPI = {
+  val: opi('<path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M8.6 12.2l2.4 2.4 4.6-5"/>'),
+  seq: opi('<path d="M11 6h9M11 12h9M11 18h9"/><path d="M4.8 4.2 6 3.5v5"/><path d="M6 12.5V20M4 18l2 2 2-2"/>'),
+  dev: opi('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  ent: opi('<path d="M20 8.2 12 3.8 4 8.2v7.6l8 4.4 3-1.6"/><path d="M4 8.2l8 4.4 8-4.4M12 12.6v7.6"/><path d="m15.6 18.6 1.9 1.9 3.5-3.8"/>'),
+  ecn: opi('<path d="M20 8.2 12 3.8 4 8.2v7.6l8 4.4 8-4.4z"/><path d="M4 8.2l8 4.4 8-4.4M12 12.6v7.6M8 6l8 4.4"/>'),
+  job: opi('<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="m9 15 2 2 4-4.5"/>'),
+  mov: opi('<path d="M4 8h15l-4-4"/><path d="M20 16H5l4 4"/>'),
+  lbl: opi('<path d="M3.5 4.5h8.2l8.8 8.8-7.2 7.2-8.8-8.8z"/><circle cx="8.2" cy="9" r="1.5"/>'),
+  fol: opi('<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 3h6v3.2H9z"/><path d="M9 11h.01M12 11h4M9 15h.01M12 15h4"/>'),
+  reg: opi('<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>'),
+};
 const TAB_ICO = {
   ent: qsv('<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'),
   dev: qsv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
@@ -20,13 +34,14 @@ const TAB_ICO = {
   val: qsv('<circle cx="12" cy="12" r="9.2"/><path d="m7.6 12.3 3 3 5.8-6.3"/>'),
   seq: qsv('<rect x="3" y="3" width="7" height="5.5" rx="1.2"/><rect x="14" y="15.5" width="7" height="5.5" rx="1.2"/><rect x="3" y="15.5" width="7" height="5.5" rx="1.2"/><path d="M6.5 8.5v7M10 18.2h4M6.5 12h10.5v3.5" fill="none" stroke="currentColor" stroke-width="2"/>', 1),
   lbl: qsv('<path d="M3.5 4.5h9.2l7.8 7.8-8.2 8.2-7.8-7.8V4.5z"/><circle cx="8" cy="9" r="1.6"/>'),
+  cfg: qsv('<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   chg: qsv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
   mov: qsv('<rect x="2.5" y="6" width="7" height="12" rx="1.2"/><rect x="14.5" y="6" width="7" height="12" rx="1.2"/><path d="M9.5 12h5M12.5 9.5 15 12l-2.5 2.5"/>'),
   all: qsv('<rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>'),
   cfg: qsv('<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>'),
   sys: qsv('<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>'),
 };
-const qBrand = (sub) => `<span class="qx-cm cm-bn"><img class="qm-d" src="${QM_D}" alt=""><img class="qm-l" src="${QM_L}" alt=""></span><div class="bt"><span class="bn">QORVE<i>X</i><b>MOBILE</b></span><small>${sub}</small></div>`;
+const qBrand = (sub) => `<button type="button" class="qhome" id="qHome" title="Ir al menú" aria-label="Ir al menú de Operaciones"><span class="qh-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span class="qx-cm cm-bn"><img class="qm-d" src="${QM_D}" alt=""><img class="qm-l" src="${QM_L}" alt=""></span></button><div class="bt"><span class="bn">QORVE<i>X</i><b>MOBILE</b></span><small>${sub}</small></div>`;
 const CH_LOGO = 'img/logo-ch.jpg';
 const COMPS = ['Switch Ch', 'Switch Gde', 'Llaves', 'BCM', 'Cluster', 'Arnés'];
 const MAX_REPEAT = { 'Switch Gde': 5 };                           // solo Switch Gde puede repetirse hasta 5 veces
@@ -216,7 +231,7 @@ const qxCan = (k) => !!ME && QXperm.can(window.QX && QX.cfg && QX.cfg.perms, myP
 /* V 14.9: funciones de Mobile por rol / por usuario (Control Central). Sin permiso se ven con candado */
 const OPK = { validacion: "f_val", secuencia: "f_seq", devolucion: "f_dev", entrega: "f_ent" };
 const SVK = { mov: "f_mov", ecn: "f_ecn", fol: "f_fol", reg: "f_reg", cfg: "f_cfg" };
-const TABK = { prod: "f_prod", dash: "f_dash", lbl: "f_lbl" };
+const TABK = { prod: "f_prod", dash: "f_dash", lbl: "f_lbl", cfg: "f_cfg" };
 const fl = (k) => (k && ME && !qxCan(k) ? "qx-lock" : "");
 // Ajustes personales: se leen al entrar y cada minuto. Si cambian, el menú se actualiza y se sale de lo que ya no tiene
 if (window.QXperm && QXperm.watch) QXperm.watch(() => ({ root: window.QX && (QX.rootDir || QX.dir), emp: ME && ME.emp, prog: "mobile" }));
@@ -253,7 +268,7 @@ function opDate(ts) {
   return isoDay(d);
 }
 function currentUser() { const s = ssGet(SS.sess, null); if (!s) return null; return S.users.find((u) => u.emp === s.emp && u.active) || null; }
-function logout() { ssSet(SS.sess, null); ssSet(SS.cap, null); ssSet(SS.sup, null); ME = null; CAP = null; TAB = 'cap'; SCAN_VIEW = 'menu'; renderLogin(); }
+function logout() { navReset(); ssSet(SS.sess, null); ssSet(SS.cap, null); ssSet(SS.sup, null); ME = null; CAP = null; TAB = 'cap'; SCAN_VIEW = 'menu'; renderLogin(); }
 
 /* ---------------- UI: toasts, modales, sonido ---------------- */
 function toast(msg, type = 'info', ms = 3200) {
@@ -562,47 +577,35 @@ const TABS = [
   { id: 'cap', t: 'Operaciones ▾', c: 'SCAN' },
   { id: 'prod', t: 'Mi turno', c: 'MI TURNO' },
   { id: 'dash', t: 'Avance por turno', c: 'DASHBOARD' },
-  { id: 'lbl', t: 'Impresión 6 × 4', c: 'ETIQUETAS' },
+  { id: 'cfg', t: 'Backup, Config y System', c: 'CONFIGURACIÓN' }, // V 14.9.12: en lugar de Etiquetas (Etiquetas sigue en el menú)
 ];
-var SCAN_VIEW = 'menu'; // menu | op | mov | ecn | reg | cfg
+var SCAN_VIEW = 'menu'; // menu | op | mov | ents (submenú Entregas) | ecn | reg | cfg
 let REG_SUB = 'val';    // val | seq | dev | ent | chg
 let CFG_SUB = 'cfg';    // all | cfg | sys
 function viewMount() { return $('#hubBody') || $('#main'); }
 function renderShell() {
+  navReset(); // V 14.9.12: cada sesión empieza sin historial
   app().innerHTML = `<div class="shell">
     <header class="topbar">
+    <div class="nav-ar" role="group" aria-label="Pantalla anterior y siguiente"><button type="button" class="nav-b" id="navB" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="nav-b" id="navF" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
       <div class="brand-name">${qBrand('VALIDACIÓN Y SECUENCIA')}</div>
       <span class="spacer"></span>
-      <a class="chip xlink" href="https://ch-industrial-solutions.github.io/QORVEX_SeqManager/" data-qxapp="QORVEX_MOTOR" data-local="../QORVEX/index.html" rel="noopener" title="Abrir QORVEX (Motor) en su propia ventana"><span class="k">Abrir</span><span class="v">QORVEX ↗</span></a>
       <button type="button" class="qx-thb" data-tsw title="${document.documentElement.dataset.theme === 'light' ? 'Modo Black' : 'Modo White'}" aria-label="${document.documentElement.dataset.theme === 'light' ? 'Cambiar a modo Black' : 'Cambiar a modo White'}"><svg class="sun" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M16 3.5v3.2M16 25.3v3.2M3.5 16h3.2M25.3 16h3.2M7.2 7.2l2.2 2.2M22.6 22.6l2.2 2.2M7.2 24.8l2.2-2.2M22.6 9.4l2.2-2.2"/></g></svg><svg class="moon" viewBox="0 0 32 32" aria-hidden="true"><path d="M19.5 6.5a10 10 0 1 0 6 16.9A11.5 11.5 0 0 1 19.5 6.5z" fill="currentColor"/><path d="M23 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor"/></svg></button>
-      <button class="chip" id="sndChip" title="Activar o silenciar el sonido al escanear">
-        <span class="k">Sonido</span><span class="v" id="sndV"></span></button>
-      <button class="chip" id="kbChip" title="Mostrar u ocultar el teclado en pantalla al escanear">
-        <span class="k">Teclado en pantalla</span><span class="v" id="kbV"></span></button>
-      <button class="chip" id="meChip" title="Cambiar mi contraseña">
-        <span class="k">${roleName(ME)}</span><span class="v">${esc(ME.emp)} · ${esc(ME.name)}</span></button>
-      <button class="btn-logout" id="outBtn">Salir</button>
+      <button class="chip ico-chip" id="sndChip" title="Sonido al escanear"><svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span class="sr" id="sndV"></span></button>
+      <button class="chip ico-chip" id="kbChip" title="Teclado en pantalla"><svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10"/></svg><svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10"/><path d="M3 3l18 18"/></svg><span class="sr" id="kbV"></span></button>
+      <button class="chip me" id="meChip" title="${esc(roleName(ME))} · ${esc(ME.emp)} · ${esc(ME.name)} · tocar para cambiar mi contraseña">
+        <span class="v">${esc(ME.emp)} · ${esc(ME.name)}</span><span class="sup-live" id="supLive" hidden>Captura en proceso</span></button>
+      <button type="button" class="btn-off" id="outBtn" title="Cerrar sesión" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg></button>
     </header>
     <nav class="tabs qx-tabs-4" id="tabs">${TABS.map((t) =>
       `<button class="tab" data-t="${t.id}">${TAB_ICO[t.id] || ''}<span class="tl"><b>${t.c}</b><small>${t.t}</small></span></button>`).join('')}</nav>
-    <div class="scan-sub" id="scanSub">
-      <span class="ss-lbl">Operaciones:</span>
-      <button class="ss-btn" data-sv="menu">☰ Menú</button>
-      <button class="ss-btn" data-op="validacion">✓ Validación</button>
-      <button class="ss-btn" data-op="secuencia">→ Secuencia</button>
-      <button class="ss-btn" data-op="devolucion">↩ Devolución</button>
-      <button class="ss-btn" data-sv="ecn">⇥ Entrega contenedor</button>
-      <button class="ss-btn" data-op="entrega">⇥ Entrega por job</button>
-      <button class="ss-btn" data-sv="mov">⇄ Mover</button>
-      <button class="ss-btn" data-sv="fol">📋 Foleado</button>
-    </div>
     <main class="main" id="main"></main>
     <footer class="app-foot"><span class="ql">QORVEX MOBILE</span><span>CONNECT · VALIDATE · SEQUENCE · OPTIMIZE</span><span>|</span><span class="qx-cm cm-xs"><img src="${CH_LOGO}" alt=""></span></footer>
   </div>`;
-  const kbV = () => { $('#kbV').textContent = S.prefs.kb ? 'Visible' : 'Oculto (escáner)'; };
+  const kbV = () => { const t = S.prefs.kb ? 'Visible' : 'Oculto (escáner)', c = $('#kbChip'); $('#kbV').textContent = t; c.dataset.on = S.prefs.kb ? '1' : '0'; c.title = `Teclado en pantalla: ${t} · tocar para cambiar`; c.setAttribute('aria-label', c.title); };
   kbV();
   $('#kbChip').onclick = () => { S.prefs.kb = !S.prefs.kb; save('prefs'); kbV(); $$('input.scan').forEach((i) => i.setAttribute('inputmode', S.prefs.kb ? 'text' : 'none')); toast(S.prefs.kb ? 'Teclado en pantalla visible' : 'Teclado oculto: usa el escáner', 'info'); };
-  const sndV = () => { $('#sndV').textContent = S.prefs.sound === false ? 'Silencio' : 'Activo'; };
+  const sndV = () => { const t = S.prefs.sound === false ? 'Silencio' : 'Activo', c = $('#sndChip'); $('#sndV').textContent = t; c.dataset.on = S.prefs.sound === false ? '0' : '1'; c.title = `Sonido al escanear: ${t} · tocar para cambiar`; c.setAttribute('aria-label', c.title); };
   sndV();
   $('#sndChip').onclick = () => { S.prefs.sound = S.prefs.sound === false; save('prefs'); sndV(); if (S.prefs.sound !== false) beep('ok'); toast(S.prefs.sound === false ? 'Sonido silenciado' : 'Sonido activo', 'info'); };
   $('#meChip').onclick = changeMyPwModal;
@@ -611,6 +614,8 @@ function renderShell() {
     logout();
   };
   $$('#tabs .tab').forEach((b) => (b.onclick = () => { if (b.dataset.t === 'cap') { SCAN_VIEW = 'menu'; } showTab(b.dataset.t); }));
+  $('#navB').onclick = () => navGo(-1); $('#navF').onclick = () => navGo(1);
+  $('.brand-name').onclick = (e) => { if (e.target.closest('#qHome')) opToMenu(); }; // V 14.9.12: la Q ☰ lleva al menú (sale de la operación; si hay lecturas sin enviar, pregunta)
   $$('#scanSub [data-sv]').forEach((b) => (b.onclick = () => { SCAN_VIEW = b.dataset.sv; showTab('cap'); }));
   $$('#scanSub [data-op]').forEach((b) => (b.onclick = () => { ssSet(SS.capMode, b.dataset.op); SCAN_VIEW = 'op'; showTab('cap'); }));
   showTab(TAB);
@@ -621,27 +626,127 @@ const LBLCTX = {
   cfg: () => (window.QX && QX.cfg) || null, toast: (m, t, ms) => toast(m, t, ms), confirm: (t, h, ok) => confirmBox(t, h, ok || 'Aceptar', false), ui: { panel: 'panel', head: 'sec-head' },
 };
 function syncScanSub() {
-  const sb = $('#scanSub'); if (!sb) return;
-  sb.classList.toggle('hide', TAB !== 'cap');
+  const sb = $('#scanSub'); if (sb) sb.classList.toggle('hide', TAB !== 'cap'); // V 14.9.12: la banda de accesos directos ya no existe
   const mode = ssGet(SS.capMode, 'validacion');
   $$('#scanSub [data-sv]').forEach((b) => b.classList.toggle('on', TAB === 'cap' && SCAN_VIEW === b.dataset.sv));
   $$('#scanSub [data-op]').forEach((b) => b.classList.toggle('on', TAB === 'cap' && SCAN_VIEW === 'op' && mode === b.dataset.op));
   $$("#scanSub [data-op]").forEach((b) => b.classList.toggle("qx-lock", !!fl(OPK[b.dataset.op]))); // V 14.9
   $$("#scanSub [data-sv]").forEach((b) => b.classList.toggle("qx-lock", !!fl(SVK[b.dataset.sv])));
   $$("#tabs .tab").forEach((b) => b.classList.toggle("qx-lock", !!fl(TABK[b.dataset.t])));
+  const cfgOk = !!(ME && cfgTabs().length), cfgB = $('#tabs .tab[data-t="cfg"]');
+  if (cfgB) cfgB.hidden = !cfgOk;
+  if ($('#tabs')) $('#tabs').classList.toggle('qx-n3', !cfgOk);
+  syncOpBar();
 }
+/* V 14.9.12: dentro de una operación que registra no se ven las pestañas; el menú se abre con la Q ☰ */
+const OP_VIEWS = ['op', 'mov', 'ecn', 'fol', 'ents'];
+const inOperation = () => TAB === 'cap' && (OP_VIEWS.includes(SCAN_VIEW) || !!(CAP && (CAP.comp || CAP.kitMode)));
+function opTitle() {
+  if ((CAP && (CAP.comp || CAP.kitMode)) || SCAN_VIEW === 'op') { const md = (CAP && CAP.type) || ssGet(SS.capMode, 'validacion'); return md === 'validacion' ? 'Validación' : md === 'secuencia' ? 'Secuencia' : md === 'devolucion' ? 'Devolución' : md === 'entrega' ? 'Entrega por job' : ''; }
+  return { mov: 'Mover', ecn: 'Entrega por contenedor', fol: 'Material Foleado', ents: 'Entregas' }[SCAN_VIEW] || '';
+}
+function syncOpBar() {
+  try { paintNav(); } catch (e) {}
+  const on = inOperation(), t = $('#tabs');
+  if (t) t.classList.toggle('hide', on);
+  const sub = $('.brand-name small'); if (sub) sub.textContent = (on && opTitle().toUpperCase()) || 'VALIDACIÓN Y SECUENCIA'; // nombre de la operación bajo el logo
+  const lv = $('#supLive'); if (lv) lv.hidden = !(TAB === 'cap' && CAP && CAP.comp); // «Captura en proceso» bajo el usuario
+}
+/** Botón «Menú»: sale de la operación al menú. Si hay lecturas sin enviar, pregunta antes */
+async function opToMenu() {
+  if (inOperation()) { // desde Mi turno / Dashboard / Configuración no se toca una captura abierta
+    const pend = pendingCount();
+    if (pend && !(await confirmBox('Lecturas sin enviar', `Hay <b>${pend}</b> lectura(s) sin enviar. Si vas al menú sin presionar SUBMIT <b>se perderán</b>.`, 'Ir al menú sin enviar'))) return;
+    if (CAP && (CAP.comp || CAP.kitMode)) { CAP = null; capSave(); }
+  }
+  SCAN_VIEW = 'menu'; showTab('cap');
+}
+/* ===================== V 14.9.12 · Historial de pantallas (← →) =====================
+   Cada cambio de pantalla (y de subpestaña en Registros / Configuración) se guarda en una lista.
+   ← regresa, → avanza (si se regresó). También Alt + ← / Alt + → y los botones laterales del mouse.
+   Con una captura abierta las flechas se bloquean (terminar con SUBMIT o Finalizar captura).
+   Con una ventana abierta no hacen nada. Al cerrar sesión la lista se borra. */
+const NAV = { list: [], i: -1, busy: false };
+function navState() {
+  const sv = TAB === 'cap' ? SCAN_VIEW : '';
+  return { id: TAB, sv, reg: sv === 'reg' ? REG_SUB : '', cfg: sv === 'cfg' ? CFG_SUB : '', mode: sv === 'op' ? ssGet(SS.capMode, 'validacion') : '' };
+}
+const navKey = (s) => [s.id, s.sv, s.reg, s.cfg, s.mode].join('|');
+function navLabel(s) {
+  if (!s) return '';
+  if (s.id === 'prod') return 'Mi turno';
+  if (s.id === 'dash') return 'Dashboard';
+  if (s.id === 'lbl') return 'Etiquetas';
+  const MD = { validacion: 'Validación', secuencia: 'Secuencia', devolucion: 'Devolución', entrega: 'Entrega por job' };
+  const RG = { val: 'Validate', seq: 'Sequence', dev: 'Returns', ent: 'Delivery', chg: 'Log' };
+  const CF = { all: 'Backup', cfg: 'Config', sys: 'System' };
+  return ({ op: MD[s.mode] || 'Operación', ents: 'Entregas', ecn: 'Entrega por contenedor', mov: 'Mover', fol: 'Material Foleado',
+    reg: `Registros · ${RG[s.reg] || ''}`, cfg: `Configuración · ${CF[s.cfg] || ''}` })[s.sv] || 'Menú';
+}
+function navRecord() {
+  if (NAV.busy || !ME) return;
+  const st = navState(), cur = NAV.list[NAV.i];
+  if (cur && navKey(cur) === navKey(st)) return paintNav();
+  NAV.list = NAV.list.slice(0, NAV.i + 1); NAV.list.push(st);
+  if (NAV.list.length > 60) NAV.list.shift();
+  NAV.i = NAV.list.length - 1;
+  paintNav();
+}
+const navReset = () => { NAV.list = []; NAV.i = -1; };
+const navLocked = () => TAB === 'cap' && !!(CAP && (CAP.comp || CAP.kitMode));
+const navModal = () => !!document.querySelector('.modal-bg, .q-sup');
+function navGo(d) {
+  if (navModal()) return;
+  if (navLocked()) { toast('Captura abierta: termina con SUBMIT o Finalizar captura', 'warn', 3500); return; }
+  const j = NAV.i + d, st = NAV.list[j];
+  if (!st) return;
+  NAV.busy = true;
+  try {
+    NAV.i = j;
+    if (st.id === 'cap') {
+      SCAN_VIEW = st.sv || 'menu';
+      if (st.reg) REG_SUB = st.reg;
+      if (st.cfg) CFG_SUB = st.cfg;
+      if (st.mode) ssSet(SS.capMode, st.mode);
+      showTab('cap');
+    } else showTab(st.id);
+  } finally { NAV.busy = false; }
+  paintNav();
+}
+function paintNav() {
+  const b = $('#navB'), f = $('#navF'); if (!b || !f) return;
+  const lock = navLocked(), prev = NAV.list[NAV.i - 1], next = NAV.list[NAV.i + 1];
+  b.disabled = lock || !prev; f.disabled = lock || !next;
+  b.title = lock ? 'Termina con SUBMIT o Finalizar captura' : prev ? `Regresar a ${navLabel(prev)} (Alt + ←)` : 'No hay pantalla anterior';
+  f.title = lock ? 'Termina con SUBMIT o Finalizar captura' : next ? `Ir a ${navLabel(next)} (Alt + →)` : 'No hay pantalla siguiente';
+  b.setAttribute('aria-label', b.title); f.setAttribute('aria-label', f.title);
+}
+document.addEventListener('keydown', (e) => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if (!ME || !$('#navB')) return;
+  e.preventDefault();
+  navGo(e.key === 'ArrowLeft' ? -1 : 1);
+}, true);
+['mousedown', 'mouseup'].forEach((ev) => document.addEventListener(ev, (e) => {
+  if (e.button !== 3 && e.button !== 4) return;
+  if (!ME || !$('#navB')) return;
+  e.preventDefault();
+  if (ev === 'mouseup') navGo(e.button === 3 ? -1 : 1);
+}, true));
 function showTab(id) {
   { const fk = viewKey(id); if (ME && fk && !qxCan(fk)) { toast(QXperm.deny(fk), "warn", 5000); SCAN_VIEW = "menu"; id = "cap"; } } // V 14.9
   if (id === 'users') id = 'cfg';
   if (['val', 'seq', 'dev', 'ent', 'chg'].includes(id)) { SCAN_VIEW = 'reg'; REG_SUB = id; id = 'cap'; }
   else if (['all', 'cfg', 'sys'].includes(id)) { const ok = cfgTabs().map((t) => t[0]); if (!ok.length) id = 'cap'; else { SCAN_VIEW = 'cfg'; CFG_SUB = ok.includes(id) ? id : ok[0]; id = 'cap'; } }
   else if (id === 'mov') { SCAN_VIEW = 'mov'; id = 'cap'; }
-  if (!TABS.some((t) => t.id === id)) id = 'cap';
+  if (!TABS.some((t) => t.id === id) && id !== 'lbl') id = 'cap'; // V 14.9.12: Etiquetas ya no es pestaña, pero se abre desde el menú
   TAB = id;
   const bn = $('.brand-name');
   if (bn) bn.innerHTML = qBrand(SCAN_VIEW === 'op' && ssGet(SS.capMode, 'validacion') === 'secuencia' ? 'SECUENCIADO DE COMPONENTES' : 'VALIDACIÓN Y SECUENCIA');
 
-  $$('#tabs .tab').forEach((b) => b.classList.toggle('on', b.dataset.t === id));
+  const tabOn = id === 'cap' && SCAN_VIEW === 'cfg' ? 'cfg' : id === 'lbl' ? 'cap' : id;
+  $$('#tabs .tab').forEach((b) => b.classList.toggle('on', b.dataset.t === tabOn));
   syncScanSub();
   loadAll(); ME = S.users.find((u) => u.emp === ME.emp) || ME;
   const m = $('#main'); m.innerHTML = '';
@@ -652,6 +757,7 @@ function showTab(id) {
     else if (SCAN_VIEW === 'mov') window.renderMove && renderMove();
     else if (SCAN_VIEW === 'ecn') window.renderEntCont && renderEntCont(); // V 14.6
     else if (SCAN_VIEW === 'fol') window.QXFoleadoMobile && QXFoleadoMobile.render($('#main'));
+    else if (SCAN_VIEW === 'ents') renderEntregasMenu(); // V 14.9.12
     else if (SCAN_VIEW === 'reg') renderRegistrosHub();
     else if (SCAN_VIEW === 'cfg' && cfgTabs().length) renderConfigHub();
     else if (SCAN_VIEW === 'op') renderCapStart();
@@ -660,6 +766,7 @@ function showTab(id) {
     ({ dash: renderDash, lbl: () => window.QXLabels.render($('#main'), LBLCTX), prod: () => renderMyProd() })[id]();
   }
   window.scrollTo(0, 0);
+  navRecord(); // V 14.9.12: historial ← →
 }
 function renderScanMenu() {
   const m = $('#main');
@@ -668,20 +775,30 @@ function renderScanMenu() {
       <div class="mh-txt"><span class="mh-eye">QORVEX MOBILE · TABLETA</span><span class="mh-ttl">Menú de Operaciones</span><span class="mh-tag">SCAN · VALIDATE · SEQUENCE</span>
       <span class="mh-sub">Selecciona una operación para abrir su submenú de captura, registros o configuración</span></div></section>
     <div class="qx-menu-grid">
-      <button class="qx-op-card c-val ${fl(OPK.validacion)}" data-op="validacion"><div class="qx-op-ico">✓</div><div class="qx-op-name">Validación</div><div class="qx-op-desc">Validar materiales con placas</div></button>
-      <button class="qx-op-card c-seq ${fl(OPK.secuencia)}" data-op="secuencia"><div class="qx-op-ico">→</div><div class="qx-op-name">Secuencia</div><div class="qx-op-desc">Secuenciar componentes</div></button>
-      <button class="qx-op-card c-dev ${fl(OPK.devolucion)}" data-op="devolucion"><div class="qx-op-ico">↩</div><div class="qx-op-name">Devolución</div><div class="qx-op-desc">Material que regresa de línea</div></button>
-      <button class="qx-op-card c-ent ${fl(SVK.ecn)}" data-sv="ecn"><div class="qx-op-ico">⇥</div><div class="qx-op-name">Entrega por contenedor</div><div class="qx-op-desc">Etiquetas activas con jobs</div></button>
-      <button class="qx-op-card c-ent ${fl(OPK.entrega)}" data-op="entrega"><div class="qx-op-ico">⇥</div><div class="qx-op-name">Entrega por job</div><div class="qx-op-desc">Excepción: job y componente</div></button>
-      <button class="qx-op-card ${fl(SVK.mov)}" data-sv="mov"><div class="qx-op-ico">⇄</div><div class="qx-op-name">Mover</div><div class="qx-op-desc">Cambio de contenedor</div></button>
-      <button class="qx-op-card ${fl("f_lbl")}" data-go="lbl"><div class="qx-op-ico">🏷</div><div class="qx-op-name">Etiquetas</div><div class="qx-op-desc">Impresión térmica 6 × 4</div></button>
-      <button class="qx-op-card ${fl(SVK.fol)}" data-sv="fol"><div class="qx-op-ico">📋</div><div class="qx-op-name">Material Foleado</div><div class="qx-op-desc">Urgente a operación e impresión</div></button>
-      <button class="qx-op-card ${fl(SVK.reg)}" data-sv="reg"><div class="qx-op-ico">☰</div><div class="qx-op-name">Registros</div><div class="qx-op-desc">Validate, Sequence, Returns, Delivery y Log</div></button>
-      ${cfgTabs().length ? `<button class="qx-op-card c-adm ${fl(SVK.cfg)}" data-sv="cfg"><div class="qx-op-ico">⚙</div><div class="qx-op-name">Configuración</div><div class="qx-op-desc">Backup, Config y System</div></button>` : ''}
+      <button class="qx-op-card c-val ${fl(OPK.validacion)}" data-op="validacion"><div class="qx-op-ico">${OPI.val}</div><div class="qx-op-name">Validación</div><div class="qx-op-desc">Validar materiales con placas</div></button>
+      <button class="qx-op-card c-seq ${fl(OPK.secuencia)}" data-op="secuencia"><div class="qx-op-ico">${OPI.seq}</div><div class="qx-op-name">Secuencia</div><div class="qx-op-desc">Secuenciar componentes</div></button>
+      <button class="qx-op-card c-dev ${fl(OPK.devolucion)}" data-op="devolucion"><div class="qx-op-ico">${OPI.dev}</div><div class="qx-op-name">Devolución</div><div class="qx-op-desc">Material que regresa de línea</div></button>
+      <button class="qx-op-card c-ent ${fl(SVK.ecn) && fl(OPK.entrega) ? 'qx-lock' : ''}" data-sv="ents"><div class="qx-op-ico">${OPI.ent}</div><div class="qx-op-name">Entregas</div><div class="qx-op-desc">Por contenedor o por job</div></button>
+      <button class="qx-op-card c-mov ${fl(SVK.mov)}" data-sv="mov"><div class="qx-op-ico">${OPI.mov}</div><div class="qx-op-name">Mover</div><div class="qx-op-desc">Cambio de contenedor</div></button>
+      <button class="qx-op-card c-lbl ${fl("f_lbl")}" data-go="lbl"><div class="qx-op-ico">${OPI.lbl}</div><div class="qx-op-name">Etiquetas</div><div class="qx-op-desc">Impresión térmica 6 × 4</div></button>
+      <button class="qx-op-card c-fol ${fl(SVK.fol)}" data-sv="fol"><div class="qx-op-ico">${OPI.fol}</div><div class="qx-op-name">Material Foleado</div><div class="qx-op-desc">Urgente a operación e impresión</div></button>
+      <button class="qx-op-card c-reg ${fl(SVK.reg)}" data-sv="reg"><div class="qx-op-ico">${OPI.reg}</div><div class="qx-op-name">Registros</div><div class="qx-op-desc">Validate, Sequence, Returns, Delivery y Log</div></button>
     </div>`;
   $$('[data-op]', m).forEach((b) => (b.onclick = () => { ssSet(SS.capMode, b.dataset.op); SCAN_VIEW = 'op'; showTab('cap'); }));
   $$('[data-sv]', m).forEach((b) => (b.onclick = () => { SCAN_VIEW = b.dataset.sv; showTab('cap'); }));
   $$('[data-go]', m).forEach((b) => (b.onclick = () => showTab(b.dataset.go)));
+}
+/* V 14.9.12: submenú de Entregas (por contenedor · por job) */
+function renderEntregasMenu() {
+  const m = $('#main');
+  m.innerHTML = `<div class="qx-hub-bar"><button class="btn sm" id="hubBack">← Menú</button><div class="qx-hub-ttl">Entregas</div></div>
+    <div class="qx-menu-grid qx-ent-grid">
+      <button class="qx-op-card c-ent ${fl(SVK.ecn)}" data-sv="ecn"><div class="qx-op-ico">${OPI.ecn}</div><div class="qx-op-name">Entrega por contenedor</div><div class="qx-op-desc">Etiquetas activas con jobs</div></button>
+      <button class="qx-op-card c-ent ${fl(OPK.entrega)}" data-op="entrega"><div class="qx-op-ico">${OPI.job}</div><div class="qx-op-name">Entrega por job</div><div class="qx-op-desc">Excepción: job y componente</div></button>
+    </div>`;
+  $('#hubBack').onclick = () => { SCAN_VIEW = 'menu'; showTab('cap'); };
+  $$('[data-op]', m).forEach((b) => (b.onclick = () => { ssSet(SS.capMode, b.dataset.op); SCAN_VIEW = 'op'; showTab('cap'); }));
+  $$('[data-sv]', m).forEach((b) => (b.onclick = () => { SCAN_VIEW = b.dataset.sv; showTab('cap'); }));
 }
 function renderRegistrosHub() {
   const m = $('#main');
@@ -691,7 +808,7 @@ function renderRegistrosHub() {
     <div class="qx-hub-tabs">${tabs.map(([k, lbl]) => `<button class="qx-hub-tab ${REG_SUB === k ? 'on' : ''}" data-rs="${k}">${lbl}</button>`).join('')}</div>
   </div><div id="hubBody"></div>`;
   $('#hubBack').onclick = () => { SCAN_VIEW = 'menu'; showTab('cap'); };
-  $$('[data-rs]', m).forEach((b) => (b.onclick = () => { REG_SUB = b.dataset.rs; renderRegistrosHub(); }));
+  $$('[data-rs]', m).forEach((b) => (b.onclick = () => { REG_SUB = b.dataset.rs; renderRegistrosHub(); navRecord(); }));
   ({ val: () => renderRecords('mine', 'validacion'), seq: () => renderRecords('mine', 'secuencia'), dev: () => renderRecords('mine', 'devolucion'), ent: () => renderRecords('mine', 'entrega'), chg: renderChanges })[REG_SUB]();
 }
 function renderConfigHub() {
@@ -702,9 +819,10 @@ function renderConfigHub() {
   m.innerHTML = `<div class="qx-hub-bar">
     <button class="btn sm" id="hubBack">← Menú</button>
     <div class="qx-hub-tabs">${tabs.map(([k, lbl]) => `<button class="qx-hub-tab ${CFG_SUB === k ? 'on' : ''}" data-cs="${k}">${lbl}</button>`).join('')}</div>
-  </div><div id="hubBody"></div>`;
+    <span class="spacer"></span><a class="btn sm cfg-motor" href="https://ch-industrial-solutions.github.io/QORVEX_SeqManager/" data-qxapp="QORVEX_MOTOR" data-local="../QORVEX/index.html" rel="noopener" title="Abrir QORVEX (Motor) en su propia ventana"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Abrir QORVEX (Motor)</span></a>
+  </div><div id="hubBody"></div>`; // V 14.9.12: «Abrir QORVEX» se movió aquí desde la barra superior
   $('#hubBack').onclick = () => { SCAN_VIEW = 'menu'; showTab('cap'); };
-  $$('[data-cs]', m).forEach((b) => (b.onclick = () => { CFG_SUB = b.dataset.cs; renderConfigHub(); }));
+  $$('[data-cs]', m).forEach((b) => (b.onclick = () => { CFG_SUB = b.dataset.cs; renderConfigHub(); navRecord(); }));
   ({ all: () => renderRecords('all'), cfg: renderConfig, sys: renderSystem })[CFG_SUB]();
 }
 function changeMyPwModal() {
@@ -739,6 +857,7 @@ function sessionStats() {
   return { conts: uniq(rows.map((r) => r.cont)).length, jobs: rows.length, rows };
 }
 function renderCaptura() {
+  try { syncOpBar(); } catch (e) {}
   if (CAP && CAP.type === 'devolucion' && CAP.kitMode) return renderDevKit();
   if (!CAP || !CAP.comp) return renderCapStart();
   if (CAP.type === 'entrega') return CAP.com ? renderEntrega() : renderCapStart();
@@ -875,7 +994,7 @@ function renderCapStart() {
   const m = $('#main');
   m.innerHTML = `
     <div class="qx-hub-bar">
-      <button class="btn sm" id="capBack">← Menú</button>
+      <button class="btn sm" id="capBack">${mode === 'entrega' ? '← Entregas' : '← Menú'}</button>
       <strong style="font-size:16px">Submenú · ${mTitle}</strong>
       <span class="spacer"></span>
       <span class="badge b-info">${mode.toUpperCase()}</span>
@@ -921,14 +1040,14 @@ function renderCapStart() {
     sel = b.dataset.c; $$('.comp-tile', m).forEach((x) => x.classList.toggle('sel', x === b)); if (pl) pl.focus();
   }));
   $$('.mode-btn', m).forEach((b) => (b.onclick = () => {
-    mode = b.dataset.m; ssSet(SS.capMode, mode); $$('.mode-btn', m).forEach((x) => x.classList.toggle('sel', x === b)); renderCapStart();
+    mode = b.dataset.m; ssSet(SS.capMode, mode); $$('.mode-btn', m).forEach((x) => x.classList.toggle('sel', x === b)); renderCapStart(); navRecord();
   }));
   if (pl) {
     pl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) { e.preventDefault(); go(); } });
     pl.addEventListener('input', () => setMsg(pl, ''));
   }
   $('#go').onclick = go;
-  if ($('#capBack')) $('#capBack').onclick = () => { SCAN_VIEW = 'menu'; showTab('cap'); };
+  if ($('#capBack')) $('#capBack').onclick = () => { SCAN_VIEW = mode === 'entrega' ? 'ents' : 'menu'; showTab('cap'); }; // V 14.9.12: Entrega por job regresa a Entregas
   if ($('#devModeKit')) $('#devModeKit').onclick = () => { CAP = { type: 'devolucion', kitMode: true, tarima: '', comp: 'Switch Gde', rows: [] }; capSave(); renderCaptura(); };
   if (sel && pl) pl.focus();
 }
@@ -942,10 +1061,7 @@ function capHeader(extra = '') {
     ${ci('<svg class="ico" viewBox="0 0 24 24"><path d="M3 7h18v13H3z M3 7l2-4h14l2 4 M9 11h6"/></svg>', 'Contenedores (unidad)', st.conts, 'stC')}
     ${ci('<svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M9 11h7 M9 15h7 M9 7h3"/></svg>', 'Jobs (unidad)', st.jobs, 'stJ')}
     ${extra}
-    <span class="spacer"></span>
-    <span class="live">Captura en proceso</span>
-    <button class="btn danger-solid fin">${ICON.flag} FINALIZAR CAPTURA</button>
-  </div><div id="flashBox"></div>`;
+  </div><div id="flashBox"></div>`; // V 14.9.12: «Captura en proceso» va bajo el supervisor y «Finalizar captura» junto a SUBMIT
 }
 function refreshStats() { const st = sessionStats(); const c = $('#stC'), j = $('#stJ'); if (c) c.textContent = st.conts; if (j) j.textContent = st.jobs; }
 function showFlash(html) {
@@ -995,8 +1111,8 @@ function renderJobs() {
   const m = $('#main');
   m.innerHTML = `${capHeader()}
     <div class="panel">
-      <div class="field" style="max-width:640px;margin:0 auto"><label>Caja / Rack</label>
-        <div class="cont-wrap"><svg class="bc" viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10 5v14M13 5v14M16 5v14M20 5v14"/></svg><input class="input big scan" id="cont" maxlength="10" placeholder="Escanea la caja o el rack" value="${esc(d.cont)}" ${scanAttrs()}></div><div class="cont-hint">Escanea o escribe el código</div><div class="msg"></div></div>
+      <div class="field cont-field"><label for="cont">Caja / Rack</label>
+        <div class="cont-wrap"><svg class="bc" viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10 5v14M13 5v14M16 5v14M20 5v14"/></svg><input class="input big scan" id="cont" maxlength="10" placeholder="Escanea la caja o el rack" title="Escanea o escribe el código" value="${esc(d.cont)}" ${scanAttrs()}></div><div class="msg"></div></div>
       <div class="jobs-head"><h2>Jobs del contenedor</h2><span class="counter" id="cnt"></span>
         <span class="muted" style="font-size:13px">${isSw(CAP.comp) ? `Un job puede repetirse hasta ${maxRep(CAP.comp)} veces` : 'Cada job es único para este componente'}</span></div>
       <div class="job-grid" id="jobs"></div>
@@ -1104,8 +1220,8 @@ function renderSeqJobs() {
   const TY = CAP.type === 'devolucion' ? 'devolucion' : 'secuencia', isDev = TY === 'devolucion';
   m.innerHTML = `${capHeader(`<div class="ci"><span class="k">Tipo</span><span class="v t">${isDev ? 'DEVOLUCIÓN' : 'SECUENCIA'}</span></div>`)}${isDev ? '<div class="dev-note">Escanea la <b>caja nueva</b> (etiqueta de Devolución) y los jobs que regresan de línea. Solo se aceptan jobs que ya se validaron o secuenciaron.</div>' : ''}
     <div class="panel">
-      <div class="field" style="max-width:640px;margin:0 auto"><label>Caja / Rack</label>
-        <div class="cont-wrap"><svg class="bc" viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10 5v14M13 5v14M16 5v14M20 5v14"/></svg><input class="input big scan" id="cont" maxlength="10" placeholder="Escanea la caja o el rack" value="${esc(d.cont)}" ${scanAttrs()}></div><div class="cont-hint">Escanea o escribe el código</div><div class="msg"></div></div>
+      <div class="field cont-field"><label for="cont">Caja / Rack</label>
+        <div class="cont-wrap"><svg class="bc" viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10 5v14M13 5v14M16 5v14M20 5v14"/></svg><input class="input big scan" id="cont" maxlength="10" placeholder="Escanea la caja o el rack" title="Escanea o escribe el código" value="${esc(d.cont)}" ${scanAttrs()}></div><div class="msg"></div></div>
       <div class="jobs-head"><h2>Jobs del contenedor</h2><span class="counter" id="cnt"></span>
         <span class="muted" style="font-size:13px">Capturar jobs (máx 6 dígitos)</span></div>
       <div class="job-grid" id="jobs"></div>
@@ -1255,8 +1371,8 @@ function renderSeqCluster() {
   const m = $('#main');
   m.innerHTML = `${capHeader('<div class="ci"><span class="k">Tipo</span><span class="v t">SECUENCIA</span></div>')}
     <div class="panel">
-      <div class="field" style="max-width:640px;margin:0 auto"><label>Caja / Rack</label>
-        <div class="cont-wrap"><svg class="bc" viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10 5v14M13 5v14M16 5v14M20 5v14"/></svg><input class="input big scan" id="cont" maxlength="10" placeholder="Escanea la caja o el rack" value="${esc(d.cont)}" ${scanAttrs()}></div><div class="cont-hint">Escanea o escribe el código</div><div class="msg"></div></div>
+      <div class="field cont-field"><label for="cont">Caja / Rack</label>
+        <div class="cont-wrap"><svg class="bc" viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10 5v14M13 5v14M16 5v14M20 5v14"/></svg><input class="input big scan" id="cont" maxlength="10" placeholder="Escanea la caja o el rack" title="Escanea o escribe el código" value="${esc(d.cont)}" ${scanAttrs()}></div><div class="msg"></div></div>
       <div class="jobs-head"><h2>Jobs del contenedor</h2><span class="counter" id="cnt"></span>
         <span class="muted" style="font-size:13px">Capturar jobs (máx 6 dígitos)</span></div>
       <div class="job-grid" id="jobs"></div>

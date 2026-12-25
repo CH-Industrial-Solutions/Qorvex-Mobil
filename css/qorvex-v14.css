@@ -1286,3 +1286,123 @@ html[data-theme="dark"] body .tw > table.t td b, html[data-theme="dark"] body .t
 .qx-cm.cm-xs{--cm:9px;flex:none}
 .app-foot .qx-cm{margin-right:.9em}
 .qx-cm.cm-bn,.qx-cm.cm-lh,.qx-cm.cm-xs{margin-right:.55em}
+
+/* ===== V 14.9.12 · La Q lleva al menú (con ícono de menú) ===== */
+.brand-name .qhome{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;padding:3px 4px 3px 3px;margin:0;border-radius:10px;cursor:pointer;color:inherit;font:inherit;line-height:0;transition:background .15s,transform .1s}
+.brand-name .qhome:hover{background:rgba(31,209,249,.10)}
+.brand-name .qhome:active{transform:scale(.96)}
+.brand-name .qhome:focus-visible{outline:2px solid var(--v-acc,#1FD1F9);outline-offset:2px}
+.brand-name .qh-ic{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:1px solid rgba(31,209,249,.45);color:#1FD1F9}
+.brand-name .qhome:hover .qh-ic{background:rgba(31,209,249,.14)}
+html[data-theme="light"] .brand-name .qh-ic{border-color:rgba(30,111,224,.45);color:#1E6FE0}
+html[data-theme="light"] .brand-name .qhome:hover{background:rgba(30,111,224,.08)}
+html[data-theme="light"] .brand-name .qhome:hover .qh-ic{background:rgba(30,111,224,.10)}
+.brand-name .qhome .qx-cm.cm-bn{margin-right:.7em}
+.brand-name .qx-cm.cm-bn{--cmc:#CFE3FF;--cm:12px}
+html[data-theme="light"] .brand-name .qx-cm.cm-bn{--cmc:#0B2A5B}
+
+/* ===== V 14.9.12 · Submenú de Entregas ===== */
+.qx-hub-ttl{font-family:"Bahnschrift","Segoe UI",sans-serif;font-weight:700;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--v-tx,inherit)}
+.qx-ent-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr)) !important;max-width:760px}
+
+/* ===== V 14.9.12 · Pestañas: Configuración en lugar de Etiquetas · barra «Menú» en operaciones ===== */
+.tabs.qx-tabs-4.qx-n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tabs.qx-tabs-4 .tab[hidden]{display:none !important}
+.tabs.hide{display:none !important}
+.op-bar{display:flex;align-items:center;gap:12px;padding:8px 14px;position:sticky;top:70px;z-index:19;background:var(--v-side,var(--panel));border-bottom:1px solid var(--v-line,var(--line))}
+.op-bar.hide{display:none}
+.op-bar .op-menu{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 18px;font-size:15px;font-weight:800;letter-spacing:.04em;border-radius:10px;border:1.5px solid var(--v-acc,#1FD1F9);background:var(--v-acc-soft,rgba(31,209,249,.12));color:var(--v-tx,#F4F8FF);cursor:pointer}
+.op-bar .op-menu:hover{background:var(--v-acc,#1FD1F9);color:var(--v-btn-ink,#04101f)}
+.op-bar .op-menu:active{transform:scale(.97)}
+.op-bar .op-ttl{font-family:"Bahnschrift","Segoe UI",sans-serif;font-weight:700;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--v-tx,inherit)}
+html[data-theme="light"] .op-bar .op-menu{border-color:#1E6FE0;background:#E8F0FF;color:#0B2A5B}
+html[data-theme="light"] .op-bar .op-menu:hover{background:#1E6FE0;color:#fff}
+
+/* ===== V 14.9.12 · Encabezado compacto: íconos, estado bajo el supervisor, banda de captura ===== */
+.topbar{gap:8px !important}
+.topbar .chip{padding:4px 9px}
+.topbar .ico-chip{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0 !important;position:relative;flex:none}
+.topbar .ico-chip svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.topbar .ico-chip .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.topbar .ico-chip[data-on="1"] .i-off,.topbar .ico-chip[data-on="0"] .i-on{display:none}
+.topbar .ico-chip[data-on="0"]{opacity:.7}
+.topbar .ico-chip[data-on="0"] svg{color:var(--v-warn,#F59E0B)}
+.chip.sup{display:inline-flex;flex-direction:column;align-items:flex-start}
+.chip.sup .sup-live{display:inline-flex;align-items:center;gap:5px;margin-top:2px;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1.3;padding:1px 7px;border-radius:99px;background:var(--v-ok-bg,rgba(25,195,125,.15));color:var(--v-ok,#19C37D)}
+.chip.sup .sup-live[hidden]{display:none}
+.chip.sup .sup-live::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:qxLive 1.4s ease-in-out infinite}
+@keyframes qxLive{50%{opacity:.35}}
+.cap-head{padding:8px 14px !important;justify-content:flex-start}
+.cap-head .ci{padding:0 16px !important;gap:9px !important}
+.cap-head .ci:first-child{padding-left:0 !important}
+.cap-head .ci .ico{width:22px !important;height:22px !important}
+.cap-head .ci .k{font-size:9.5px !important}
+.cap-head .ci .v{font-size:15px !important}
+
+/* ===== V 14.9.12 · «Captura en proceso» en el recuadro del usuario · Caja / Rack en una sola franja ===== */
+.chip.me{display:inline-flex;flex-direction:column;align-items:flex-start}
+.chip .sup-live{display:inline-flex;align-items:center;gap:5px;margin-top:2px;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1.3;padding:1px 7px;border-radius:99px;background:var(--v-ok-bg,rgba(25,195,125,.15));color:var(--v-ok,#19C37D)}
+.chip .sup-live[hidden]{display:none}
+.chip .sup-live::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:qxLive 1.4s ease-in-out infinite}
+.field.cont-field{display:grid;grid-template-columns:1fr minmax(0,560px) 1fr;align-items:center;column-gap:14px;max-width:none;margin:0 0 2px}
+.field.cont-field>label{grid-column:1;justify-self:end;margin:0 !important;white-space:nowrap}
+.field.cont-field>.cont-wrap{grid-column:2}
+.field.cont-field>.msg{grid-column:2}
+.field.cont-field>.msg:empty{display:none}
+.field.cont-field .cont-wrap .input.big{height:46px !important;font-size:18px !important}
+.cont-field + .jobs-head{margin-top:12px !important}
+@media (max-width:700px){.field.cont-field{grid-template-columns:minmax(0,1fr);row-gap:4px}.field.cont-field>label{justify-self:start}.field.cont-field>*{grid-column:1 !important}}
+
+/* ===== V 14.9.12 · Barra superior en una banda: Salir con ícono rojo, usuario compacto ===== */
+.topbar .btn-off{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;flex:none;border:0;border-radius:10px;background:#DC2626;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(220,38,38,.30);transition:background .15s,transform .1s}
+.topbar .btn-off svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.topbar .btn-off:hover{background:#B91C1C}
+.topbar .btn-off:active{transform:scale(.95)}
+.topbar .btn-off:focus-visible{outline:2px solid #FCA5A5;outline-offset:2px}
+.chip.me{justify-content:center;min-height:38px}
+.chip.me .v{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qx-hub-bar .cfg-motor{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+@media (max-width:900px){.brand-name small{display:none !important}}
+@media (max-width:900px){.topbar .chip .k{display:none !important}.chip.me .v{max-width:140px}.brand-name .bn{font-size:16px !important;letter-spacing:.08em !important}.topbar .ico-chip,.topbar .btn-off,.topbar .qx-thb{width:34px !important;height:34px !important}.topbar .chip{padding:3px 7px !important}}
+@media (max-width:900px){.brand-name{gap:6px !important}.brand-name img{height:34px !important}.brand-name .qh-ic{width:28px;height:28px}.brand-name .qhome{gap:5px}.topbar{gap:5px !important}}
+
+/* ===== V 14.9.12 · Supervisor como botón «S» ===== */
+.topbar .sup-s b{font:800 16px/1 "Bahnschrift","Segoe UI",sans-serif;letter-spacing:0}
+.topbar .sup-s{position:relative}
+.topbar .sup-s::after{content:"";position:absolute;right:4px;bottom:4px;width:7px;height:7px;border-radius:50%;background:var(--v-ok,#19C37D);box-shadow:0 0 0 2px var(--v-panel,#fff)}
+.topbar .sup-s[data-s="warn"]{color:var(--v-warn,#F59E0B)}
+.topbar .sup-s[data-s="warn"]::after{background:var(--v-warn,#F59E0B)}
+
+/* ===== V 14.9.12 · Tarjetas del menú de Operaciones: tarjeta limpia y color de cada operación ===== */
+.qx-op-card.c-val{--oc:#16A34A;--ob:rgba(22,163,74,.12)}
+.qx-op-card.c-seq{--oc:#EA8A00;--ob:rgba(234,138,0,.14)}
+.qx-op-card.c-dev{--oc:#8B5CF6;--ob:rgba(139,92,246,.13)}
+.qx-op-card.c-ent{--oc:#2563EB;--ob:rgba(37,99,235,.12)}
+.qx-op-card.c-mov{--oc:#0891B2;--ob:rgba(8,145,178,.13)}
+.qx-op-card.c-lbl{--oc:#0D9488;--ob:rgba(13,148,136,.13)}
+.qx-op-card.c-fol{--oc:#059669;--ob:rgba(5,150,105,.12)}
+.qx-op-card.c-reg{--oc:#3B82F6;--ob:rgba(59,130,246,.12)}
+.qx-menu-grid{gap:16px !important}
+html .qx-menu-grid .qx-op-card{--oc0:var(--oc,#1E88E5);background:var(--v-panel,#fff) !important;border:1px solid var(--v-line,#E3E8F0) !important;border-radius:18px !important;padding:22px 22px 20px !important;gap:0 !important;min-height:180px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 6px 18px rgba(16,24,40,.06) !important;transition:transform .15s,box-shadow .15s,border-color .15s}
+html .qx-menu-grid .qx-op-card:hover{transform:translateY(-3px);border-color:var(--oc0) !important;box-shadow:0 10px 26px rgba(16,24,40,.10),0 0 0 1px var(--oc0) !important}
+html .qx-menu-grid .qx-op-card:active{transform:translateY(-1px) scale(.99)}
+html .qx-menu-grid .qx-op-card:focus-visible{outline:2px solid var(--oc0);outline-offset:3px}
+html .qx-menu-grid .qx-op-card[class] .qx-op-ico{width:56px !important;height:56px !important;border-radius:14px !important;border:0 !important;background:var(--ob,rgba(30,136,229,.12)) !important;color:var(--oc0) !important;margin-bottom:22px;font-size:0}
+html .qx-menu-grid .qx-op-ico svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html .qx-menu-grid .qx-op-name{font-size:19px !important;font-weight:700 !important;letter-spacing:-.01em;color:var(--v-tx,#0F172A) !important;margin-bottom:6px}
+html .qx-menu-grid .qx-op-desc{font-size:14px !important;line-height:1.4 !important;color:var(--v-tx3,#64748B) !important}
+html:not([data-theme="light"]) .qx-menu-grid .qx-op-card{box-shadow:0 6px 18px rgba(0,0,0,.28) !important}
+html:not([data-theme="light"]) .qx-menu-grid .qx-op-card[class] .qx-op-ico{background:color-mix(in srgb,var(--oc0) 18%,transparent) !important;color:color-mix(in srgb,var(--oc0) 75%,#fff) !important}
+@media (max-width:860px){html .qx-menu-grid .qx-op-card{min-height:150px;padding:18px !important}html .qx-menu-grid .qx-op-ico{width:48px !important;height:48px !important;margin-bottom:16px}html .qx-menu-grid .qx-op-name{font-size:17px !important}}
+html .qx-menu-grid .qx-op-card[class] .qx-op-ico svg{width:28px !important;height:28px !important;fill:none !important;stroke:currentColor !important;stroke-width:1.8 !important}
+@media (max-width:860px){html .qx-menu-grid .qx-op-card[class] .qx-op-ico svg{width:24px !important;height:24px !important}}
+
+/* ===== V 14.9.12 · Flechas de pantalla anterior / siguiente ===== */
+.topbar .nav-ar{display:inline-flex;gap:4px;flex:none}
+.topbar .nav-b{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border-radius:9px;border:1px solid var(--v-line2,rgba(31,209,249,.35));background:var(--v-panel,transparent);color:var(--v-tx,#F4F8FF);cursor:pointer;transition:background .15s,opacity .15s}
+.topbar .nav-b svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.topbar .nav-b:hover:not(:disabled){background:var(--v-acc-soft,rgba(31,209,249,.14));border-color:var(--v-acc,#1FD1F9)}
+.topbar .nav-b:active:not(:disabled){transform:scale(.94)}
+.topbar .nav-b:disabled{opacity:.35;cursor:not-allowed}
+.topbar .nav-b:focus-visible{outline:2px solid var(--v-acc,#1FD1F9);outline-offset:2px}
+@media (max-width:900px){.topbar .nav-b{width:28px;height:28px}.topbar .nav-b svg{width:16px;height:16px}}
