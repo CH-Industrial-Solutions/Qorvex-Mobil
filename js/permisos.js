@@ -1,6 +1,8 @@
 /*! QORVEX · © 2026 CH Industrial Solutions · Ing. Carlos Alberto Hernández Hernández · Todos los derechos reservados. Software propietario: prohibida su copia, modificación o distribución sin autorización por escrito. Ver LEGAL.md y LICENSE.txt. */
 /* =====================================================================
-   permisos.js — Roles y permisos por rol (MISMO archivo en QORVEX y QORVEX MOBILE)
+   permisos.js — Roles y permisos por rol (MISMO archivo en QORVEX, QORVEX MOBILE y QORVEX SURTIDO)
+   - V 14.9.21: también el catálogo de Surtido (QXperm.SUR) y sus ajustes por usuario (ajustes.surtido),
+     para la pantalla común «Usuarios y permisos». Los permisos por rol viven en usuarios/permisos_rol.json.
    - Roles (puesto): Administrador · Supervisor · Capturista · Validador.
    - Admin master: el primer usuario de la carpeta (Data Base\Seguridad).
      Siempre tiene todo y es el ÚNICO que otorga o quita permisos a cada rol.
@@ -30,12 +32,12 @@
      todos los módulos y funciones (como antes); las acciones sensibles conservan quién las podía hacer. */
   const MOTOR = [
     ['m_planes', 'DATA', 'Cruce de información'], ['m_dash', 'DASHBOARD', 'Material disponible'], ['m_inv', 'INVENTARIO', 'Confirmación física'],
-    ['m_foleado', 'FOLEADO', 'Material urgente a operación'], ['m_lbl', 'ETIQUETAS', 'Impresión 6 × 4'], ['m_prod', 'PRODUCTIVIDAD', 'Turnos y personas'],
+    ['m_foleado', 'FOLEADO', 'Material urgente a operación'], ['m_lbl', 'ETIQUETAS', 'Impresión 6 × 4'], ['m_asn', 'TAREAS ASN', 'Carga, aprobación e historial de validación por ASN'], ['m_prod', 'PRODUCTIVIDAD', 'Turnos y personas'],
     ['m_rep', 'REPORTES', 'External Sequence Status'], ['m_val', 'VALIDATE', 'Excel de Validación'], ['m_seq', 'SEQUENCE', 'Excel de Secuencia'],
     ['m_dev', 'DEVOLUCIONES', 'Registros de devoluciones'], ['m_files', 'ARCHIVOS', 'Archivos y carpeta de trabajo'], ['m_config', 'CONFIG', 'Pantalla de configuración'],
   ];
   const MOBILE = [
-    ['f_val', 'Validación', 'Validar materiales'], ['f_seq', 'Secuencia', 'Secuenciar componentes'], ['f_dev', 'Devolución', 'Material que regresa de línea'],
+    ['f_val', 'Validación', 'Validar materiales'], ['f_asn', 'Tareas ASN', 'Validación por contenedor proveedor (Switch Ch / Gde)'], ['f_seq', 'Secuencia', 'Secuenciar componentes'], ['f_dev', 'Devolución', 'Material que regresa de línea'],
     ['f_ecn', 'Entrega por contenedor', 'Etiquetas activas con jobs'], ['f_ent', 'Entrega por job', 'Excepción: job y componente'], ['f_mov', 'Mover', 'Cambio de contenedor'], ['f_lbl', 'Etiquetas', 'Impresión 6 × 4'],
     ['f_fol', 'Foleado', 'Material urgente a operación'], ['f_reg', 'Registros', 'Validate, Sequence, Returns, Delivery y Log'],
     ['f_prod', 'Mi turno', 'Productividad propia'], ['f_dash', 'Dashboard', 'Avance por turno'], ['f_cfg', 'Configuración', 'Backup, Config y System'],
@@ -44,6 +46,8 @@
     ['a_anular', 'Anular etiquetas', 'Anular etiquetas ya generadas'], ['a_reimp', 'Reimprimir etiquetas', 'Volver a imprimir una etiqueta'],
     ['a_del', 'Eliminar registros', 'Borrar filas capturadas (las de otros además piden «Editar la captura de todos»)'],
     ['a_xls', 'Exportar a Excel', 'Descargar registros y reportes en Excel'], ['a_entregar', 'Entregar contenedores', 'Manager: entregar contenedores · Mobile: cancelar entregas de otros'],
+    ['a_asn_aprobar', 'Aprobar tareas ASN', 'Aprobar, rechazar, liberar y cerrar parcial tareas ASN'],
+    ['a_asn_dup', 'Confirmar duplicados ASN', 'Autorizar o descartar jobs duplicados en incidencias ASN'],
   ];
   /** Grupos para las tablas: [clave, título, lista, programas donde aplica] */
   const GROUPS = [['cfg', 'Configuración', PERMS, ['motor', 'mobile']], ['motor', 'Módulos de Manager', MOTOR, ['motor']], ['mobile', 'Funciones de Mobile', MOBILE, ['mobile']], ['acc', 'Acciones sensibles', ACC, ['motor', 'mobile']]];
@@ -54,9 +58,9 @@
   const OPEN = { ...allOn(MOTOR), ...allOn(MOBILE), a_reimp: true, a_del: true, a_xls: true };
   // Valores de fábrica: el Administrador conserva todo lo que ya tenía el antiguo «Supervisor / Admin»
   const DEF = {
-    admin: { turnos: true, carpeta: true, verTodo: true, editTodo: true, usuarios: true, config: true, ...OPEN, a_anular: true, a_entregar: true },
-    supervisor: { turnos: true, verTodo: true, editTodo: true, ...OPEN, a_entregar: true },
-    capturista: { ...OPEN },
+    admin: { turnos: true, carpeta: true, verTodo: true, editTodo: true, usuarios: true, config: true, ...OPEN, a_anular: true, a_entregar: true, a_asn_aprobar: true, a_asn_dup: true },
+    supervisor: { turnos: true, verTodo: true, editTodo: true, ...OPEN, a_entregar: true, a_asn_aprobar: true, a_asn_dup: true },
+    capturista: { ...OPEN, a_asn_dup: true },
     validador: { ...OPEN },
   };
   /** Roles anteriores (ambos, secuenciador, verificador…) → Validador */
@@ -78,10 +82,40 @@
     const m = norm(perms);
     return !!(m[roleOf(role)] && m[roleOf(role)][key]);
   }
+  /* ---------- V 14.9.21: catálogo de QORVEX Surtido ----------
+     Permisos por rol: { supervisor: [claves], capturista: [...], auditor: [...] }. El Admin master y el Administrador tienen todo. */
+  const SUR_PERMS = [
+    ['v.surtido', 'Ver Surtido', 'ver'], ['v.seguimiento', 'Ver Seguimiento', 'ver'], ['v.historial', 'Ver Historial', 'ver'], ['v.inventarios', 'Ver Inventarios', 'ver'],
+    ['v.auditoria', 'Ver Auditoría', 'ver'], ['v.discrepancias', 'Ver Discrepancias', 'ver'], ['v.indicadores', 'Ver Indicadores', 'ver'], ['v.config', 'Ver Configuración', 'ver'],
+    ['a.cruce', 'Cruce e impresión de etiquetas y hojas', 'hacer'], ['a.cerrar', 'Capturar y cerrar tickets', 'hacer'],
+    ['a.sup', 'Funciones de supervisor (cerrar en 0, ubicación alterna, reasignar, catálogos)', 'hacer'], ['a.inv', 'Cargar inventarios', 'hacer'],
+    ['a.aud', 'Generar auditorías', 'hacer'], ['a.disc', 'Resolver discrepancias', 'hacer'], ['a.exp0', 'Exportar cierres en 0', 'hacer'],
+    ['a.montas', 'Alta y baja de montacarguistas', 'hacer'], ['a.config', 'Configuración del sistema', 'hacer'],
+  ];
+  const SUR_ROLES = [['administrador', 'Administrador'], ['supervisor', 'Supervisor'], ['capturista', 'Capturista'], ['auditor', 'Auditor']];
+  const SUR_KEYS = SUR_PERMS.map((p) => p[0]);
+  const SUR_DEF = {
+    supervisor: ['v.surtido', 'v.seguimiento', 'v.historial', 'v.inventarios', 'v.discrepancias', 'v.indicadores', 'a.cruce', 'a.cerrar', 'a.sup', 'a.inv', 'a.montas'],
+    capturista: ['v.surtido', 'v.seguimiento', 'v.historial', 'v.inventarios', 'v.discrepancias', 'v.indicadores', 'a.cruce', 'a.cerrar', 'a.inv'],
+    auditor: ['v.seguimiento', 'v.historial', 'v.inventarios', 'v.auditoria', 'v.discrepancias', 'v.indicadores', 'a.aud', 'a.disc'],
+  };
+  const SUR = {
+    PERMS: SUR_PERMS, ROLES: SUR_ROLES, ROLE_N: Object.fromEntries(SUR_ROLES), KEYS: SUR_KEYS, DEF: SUR_DEF,
+    NAME: Object.fromEntries(SUR_PERMS.map((p) => [p[0], p[1]])),
+    GROUPS: [['ver', 'Ver pestañas'], ['hacer', 'Acciones']].map(([g, t]) => [g, t, SUR_PERMS.filter((p) => p[2] === g).map(([k, n]) => [k, n, ''])]),
+    /** Lo que da cada rol (lo guardado o, si no, lo de fábrica) */
+    rol(guardado, rol) {
+      if (rol === 'master' || rol === 'administrador') return SUR_KEYS.slice();
+      const g = guardado && Array.isArray(guardado[rol]) ? guardado[rol] : SUR_DEF[rol] || [];
+      return g.filter((k) => SUR_KEYS.includes(k));
+    },
+    roleCan(guardado, rol, k) { return !!rol && SUR.rol(guardado, rol).includes(k); },
+  };
   /* ---------- V 14.9: ajustes por usuario ----------
      Se guardan en la cuenta central (QORVEX/usuarios/cuentas/<USUARIO>.json → ajustes.motor / ajustes.mobile)
      solo con lo que difiere del rol: { m_inv: false, a_anular: true }. Los cambian el Admin master y los Administradores. */
-  const PROGS = ['motor', 'mobile'];
+  const PROGS = ['motor', 'mobile', 'surtido'];
+  const keysOf = (p) => (p === 'surtido' ? SUR_KEYS : KEYS);
   /* V 14.9: un permiso extra puede ser temporal → ajustes.vence.<programa>.<clave> = 'AAAA-MM-DD'
      (vale hasta que termina ese día). Al pasar la fecha se ignora y el usuario vuelve a lo de su rol. */
   const p2 = (n) => String(n).padStart(2, '0');
@@ -98,7 +132,7 @@
     PROGS.forEach((p) => {
       o[p] = {}; o.vence[p] = {};
       const s = a && a[p] && typeof a[p] === 'object' ? a[p] : {}, v = V[p] && typeof V[p] === 'object' ? V[p] : {};
-      KEYS.forEach((k) => {
+      keysOf(p).forEach((k) => {
         if (typeof s[k] !== 'boolean') return;
         if (s[k] === true && okDate(v[k])) { if (v[k] < t) return; o.vence[p][k] = v[k]; } // vencido: ya no cuenta
         o[p][k] = s[k];
@@ -125,7 +159,7 @@
     let box = document.getElementById('qxpVence');
     if (!box) { box = document.createElement('div'); box.id = 'qxpVence'; box.setAttribute('role', 'alert'); document.body.append(box); }
     box.innerHTML = `<button type="button" aria-label="Cerrar">✕</button><b>⏳ Permiso temporal por vencer</b>
-      <ul>${list.map((k) => `<li><b>${NAME[k] || k}</b> · ${ven[k] === t ? 'vence <b>hoy</b> al terminar el día' : `vence <b>mañana</b> (${fDia(ven[k])})`}</li>`).join('')}</ul>
+      <ul>${list.map((k) => `<li><b>${NAME[k] || SUR.NAME[k] || k}</b> · ${ven[k] === t ? 'vence <b>hoy</b> al terminar el día' : `vence <b>mañana</b> (${fDia(ven[k])})`}</li>`).join('')}</ul>
       <div>Si lo sigues necesitando, pídelo a un Administrador o al 👑 Admin master.</div>`;
     box.querySelector('button').onclick = () => box.remove();
   }
@@ -182,5 +216,5 @@
     #qxpVence ul{margin:6px 0;padding-left:18px}#qxpVence button{position:absolute;top:6px;right:8px;background:none;border:0;color:inherit;font-size:16px;cursor:pointer}`;
   document.head.append(css);
 
-  window.QXperm = { ROLES, ROLE_N, PERMS, MOTOR, MOBILE, ACC, GROUPS, KEYS, NAME, DEF, roleOf, norm, roleCan, ajNorm, effective, PROGS, hoy, manana, fDia, okDate, setUser, watch, can, deny, isSupRole, table, read, NOTE };
+  window.QXperm = { ROLES, ROLE_N, PERMS, MOTOR, MOBILE, ACC, GROUPS, KEYS, NAME, DEF, SUR, keysOf, roleOf, norm, roleCan, ajNorm, effective, PROGS, hoy, manana, fDia, okDate, setUser, watch, can, deny, isSupRole, table, read, NOTE };
 })();

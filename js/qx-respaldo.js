@@ -24,10 +24,14 @@
 
   const RET_DIAS = 60;
   const EPOCA = 'QORVEX_epoca.json';
-  const MS = 'Manager Sequence', SE = 'Surtido ESC';
+  const MS = 'QORVEX Manager', SE = 'QORVEX Supply';
   const MANIFIESTO = '_respaldo_qorvex.json';
   // No se restauran candados ni sesiones (son de quien estaba trabajando en ese momento)
-  const NO_RESTAURAR = [/^Surtido ESC\/candado\.json$/i, /(^|\/)QORVEX_Motor_en_uso\.json$/i, /(^|\/)Ajustes\/Sesiones\//i, /(^|\/)Etiquetas_candado\.json$/i, /^QORVEX_epoca\.json$/i];
+  const NO_RESTAURAR = [/^(QORVEX Supply|Surtido ESC)\/candado\.json$/i, /(^|\/)QORVEX_Motor_en_uso\.json$/i, /(^|\/)Ajustes\/Sesiones\//i, /(^|\/)Etiquetas_candado\.json$/i, /^QORVEX_epoca\.json$/i];
+  const remapLegacyPath = (p) => String(p || '')
+    .replace(/^Manager Sequence\//i, MS + '/')
+    .replace(/^QORVEX Manager\/Respaldos_Motor\//i, MS + '/Respaldos_Manager/')
+    .replace(/^Surtido ESC\//i, SE + '/');
   // Carpetas que Mobile (versión anterior) dejó en la raíz en vez de Manager Sequence
   const RAIZ_DUP = ['Ajustes', 'Delivery', 'Returns', 'Sequence', 'Validation', 'Moves', 'Foleado', 'Etiquetas', 'Respaldos'];
   const CAPTURA_RE = /^(Validacion|Secuencia|Devolucion|EntregaCont|Entrega|Movimientos|Foleado)_.+\.txt$/i;
@@ -121,11 +125,16 @@
   const db = () => new Promise((res, rej) => { const r = indexedDB.open('qorvex-respaldo', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   async function kv(k, v) {
     const d = await db();
-    return new Promise((res, rej) => {
+    const val = v && v._qxNativeDir ? { __qxNativeDir: true, path: v._nativePath } : v;
+    const raw = await new Promise((res, rej) => {
       const t = d.transaction('kv', v === undefined ? 'readonly' : 'readwrite'), s = t.objectStore('kv');
-      const r = v === undefined ? s.get(k) : v === null ? s.delete(k) : s.put(v, k);
+      const r = v === undefined ? s.get(k) : v === null ? s.delete(k) : s.put(val, k);
       t.oncomplete = () => res(v === undefined ? r.result : undefined); t.onerror = () => rej(t.error);
     });
+    if (v === undefined && raw && raw.__qxNativeDir && raw.path && G.QorvexNative && QorvexNative.dirHandle) {
+      return QorvexNative.dirHandle(raw.path);
+    }
+    return raw;
   }
   const carpeta = async () => { try { return (await kv('dir')) || null; } catch (e) { return null; } };
   async function permiso(h, pedir) {
@@ -159,6 +168,18 @@
     const h = await carpeta(); if (!h) throw new Error('Primero elige la carpeta de respaldo (Configuración → Respaldos).');
     if ((await permiso(h, !!ctx.pedir)) !== 'granted') throw new Error('No hay permiso para escribir en la carpeta de respaldo. Autorízala en Configuración → Respaldos.');
     const motivo = ctx.motivo || 'manual', d = new Date();
+    const nombre = nombreZip(motivo, d);
+    // Camino rápido nativo (Rust + rayon): comprime fuera del hilo de UI sin congelar la app
+    if (G.QorvexEngine && G.QorvexEngine.zipBackup && raiz._nativePath && h._nativePath) {
+      paso(ctx, 'Respaldando y comprimiendo en segundo plano (motor nativo)…');
+      try {
+        const destPath = h._nativePath.replace(/[\\/]+$/, '') + '\\' + nombre;
+        const man = { qorvex: 'respaldo', version: 2, motivo, fecha: d.toISOString(), carpeta: raiz.name, programa: ctx.programa || '', usuario: ctx.usuario || '' };
+        const res = await G.QorvexEngine.zipBackup(raiz._nativePath, destPath, man);
+        try { localStorage.setItem('qxr_ultimo', JSON.stringify({ nombre, fecha: d.toISOString() })); } catch (e) { /* nada */ }
+        return { nombre, archivos: res.archivos, bytes: res.bytes, zip: res.zip };
+      } catch (e) { console.warn('QorvexEngine.zipBackup fallback JS:', e); }
+    }
     paso(ctx, 'Leyendo la carpeta QORVEX…');
     const archivos = await recorrer(raiz), entradas = [];
     let bytes = 0;
@@ -170,7 +191,7 @@
     const man = { qorvex: 'respaldo', version: 1, motivo, fecha: d.toISOString(), carpeta: raiz.name, programa: ctx.programa || '', usuario: ctx.usuario || '', archivos: entradas.length, bytes };
     entradas.push({ path: MANIFIESTO, data: utf8.encode(JSON.stringify(man, null, 2)), mtime: d });
     paso(ctx, 'Comprimiendo…');
-    const zip = await zipCrear(entradas), nombre = nombreZip(motivo, d);
+    const zip = await zipCrear(entradas);
     paso(ctx, 'Guardando el respaldo…');
     const fh = await h.getFileHandle(nombre, { create: true }), w = await fh.createWritable();
     try { await w.write(zip); await w.close(); } catch (e) { try { await w.abort(); } catch (x) { /* nada */ } throw e; }
@@ -242,7 +263,7 @@
         const a = (await fd.text()).replace(/\r/g, ''), b = (await fo.text()).replace(/\r/g, '');
         const ya = new Set(a.split('\n')), extra = b.split('\n').filter((l) => l && !ya.has(l));
         if (extra.length) await escribirEn(destino, n, a.replace(/\n*$/, '\n') + extra.join('\n') + '\n');
-      } // otros (Config, Seguridad…): se queda el de Manager Sequence, que es el que usan Manager y Mobile
+      } // otros (Config, Seguridad…): se queda el de QORVEX Manager, que es el que usan Manager y Mobile
     }
   }
   async function escribirEn(dir, n, datos) { const fh = await dir.getFileHandle(n, { create: true }), w = await fh.createWritable({ keepExistingData: false }); try { await w.write(datos); await w.close(); } catch (e) { try { await w.abort(); } catch (x) { /* nada */ } throw e; } }
@@ -265,14 +286,26 @@
   /* ---------- Restaurar ---------- */
   async function restaurar(raiz, fuente, ctx = {}) {
     paso(ctx, 'Leyendo el respaldo…');
+    // Camino rápido nativo en Rust cuando el .zip viene como FileHandle nativo
+    if (G.QorvexEngine && G.QorvexEngine.zipRestore && raiz._nativePath && fuente && fuente._nativePath) {
+      const vacia = G.QXAuth ? await G.QXAuth.needsFirst(raiz) : false;
+      let previo = null;
+      if (!vacia) { paso(ctx, 'Respaldando lo actual antes de restaurar…'); previo = await respaldar(raiz, { ...ctx, motivo: 'antes-restaurar' }); }
+      try {
+        paso(ctx, 'Restaurando archivos con motor nativo (Rust)…');
+        const res = await G.QorvexEngine.zipRestore(raiz._nativePath, fuente._nativePath, { usuario: ctx.usuario || '', programa: ctx.programa || '' });
+        await verEpoca(raiz, ctx.programa || '');
+        return { archivos: res.archivos, previo, info: res.info || null };
+      } catch (e) { console.warn('QorvexEngine.zipRestore fallback JS:', e); }
+    }
     const ent = await zipLeer(fuente);
     const man = ent.find((e) => e.path === MANIFIESTO);
-    if (!man && !ent.some((e) => /^(usuarios|Manager Sequence|Surtido ESC)\//.test(e.path))) throw new Error('Ese .zip no es un respaldo de QORVEX.');
+    if (!man && !ent.some((e) => /^(usuarios|QORVEX Manager|QORVEX Supply|Manager Sequence|Surtido ESC)\//.test(e.path))) throw new Error('Ese .zip no es un respaldo de QORVEX.');
     const vacia = G.QXAuth ? await G.QXAuth.needsFirst(raiz) : false;
     let previo = null;
     if (!vacia) { paso(ctx, 'Respaldando lo actual antes de restaurar…'); previo = await respaldar(raiz, { ...ctx, motivo: 'antes-restaurar' }); }
     let n = 0; const lst = ent.filter((e) => e.path !== MANIFIESTO && !NO_RESTAURAR.some((re) => re.test(e.path)) && !e.path.split('/').some((p) => p === '..' || p === ''));
-    for (const e of lst) { await escribir(raiz, e.path, e.data); n++; if (n % 20 === 0) paso(ctx, `Restaurando ${n} de ${lst.length} archivos…`); }
+    for (const e of lst) { await escribir(raiz, remapLegacyPath(e.path), e.data); n++; if (n % 20 === 0) paso(ctx, `Restaurando ${n} de ${lst.length} archivos…`); }
     await marcarEpoca(raiz, 'restauracion', ctx); await verEpoca(raiz, ctx.programa || '');
     let info = null; try { info = man ? JSON.parse(deco.decode(man.data)) : null; } catch (e) { /* nada */ }
     return { archivos: n, previo, info };
@@ -296,12 +329,20 @@
     paso(ctx, 'Respaldando todo antes de purgar…');
     const previo = await respaldar(raiz, { ...ctx, motivo: 'antes-purga' }); // si falla, no se borra nada
     paso(ctx, 'Acomodando carpetas…'); await acomodarRaiz(raiz);
+    if (G.QorvexEngine && G.QorvexEngine.zipPurge && raiz._nativePath) {
+      try {
+        paso(ctx, 'Purgando datos operativos con motor nativo (Rust)…');
+        const res = await G.QorvexEngine.zipPurge(raiz._nativePath, { usuario: ctx.usuario || '', programa: ctx.programa || '' });
+        await verEpoca(raiz, ctx.programa || '');
+        return { archivos: res.archivos, previo };
+      } catch (e) { console.warn('QorvexEngine.zipPurge fallback JS:', e); }
+    }
     let n = 0;
     const ms = await sub(raiz, MS, false);
-    if (ms) { paso(ctx, 'Purgando Manager Sequence…'); n += await vaciarCarpeta(ms, CONSERVA_MS); }
+    if (ms) { paso(ctx, 'Purgando QORVEX Manager…'); n += await vaciarCarpeta(ms, CONSERVA_MS); }
     const se = await sub(raiz, SE, false);
     if (se) {
-      paso(ctx, 'Purgando Surtido ESC…');
+      paso(ctx, 'Purgando QORVEX Supply…');
       n += await vaciarCarpeta(se, CONSERVA_SE);
       // usuarios.json de Surtido: se quitan los montacarguistas (las cuentas de QORVEX están en usuarios/)
       const us = await leerJson(se, 'usuarios.json');
@@ -368,7 +409,7 @@ html[data-theme=dark] .qxr-dlg{background:#111D33;color:#EDF2F9;border:1px solid
     const f = archivo || await elegirZip(); if (!f) return false;
     const vacia = G.QXAuth ? await G.QXAuth.needsFirst(raiz) : false;
     if (!(await confirmar({ titulo: 'Restaurar respaldo', peligro: true, ok: 'Restaurar',
-      html: `<p>Se restaurará <b>${esc(f.name)}</b> en la carpeta <b>${esc(raiz.name)}</b>: usuarios, configuraciones y datos de los 3 programas.</p>${vacia ? '<p>La carpeta está vacía: no hace falta respaldar antes.</p>' : '<p>Antes se hace un <b>respaldo de lo actual</b>. Lo que tiene la carpeta y no viene en el respaldo se conserva.</p>'}<p class="qxr-mut">Pide a todos que cierren QORVEX Manager, Mobile y Surtido mientras se restaura. Al terminar, cada equipo descarta sus capturas pendientes al abrir.</p>` }))) return false;
+      html: `<p>Se restaurará <b>${esc(f.name)}</b> en la carpeta <b>${esc(raiz.name)}</b>: usuarios, configuraciones y datos de los 3 programas.</p>${vacia ? '<p>La carpeta está vacía: no hace falta respaldar antes.</p>' : '<p>Antes se hace un <b>respaldo de lo actual</b>. Lo que tiene la carpeta y no viene en el respaldo se conserva.</p>'}<p class="qxr-mut">Pide a todos que cierren QORVEX Manager, Mobile y Supply mientras se restaura. Al terminar, cada equipo descarta sus capturas pendientes al abrir.</p>` }))) return false;
     try {
       const r = await restaurar(raiz, f, ctx); finPaso();
       await aviso('Restauración terminada', `<p>Se restauraron <b>${r.archivos}</b> archivos${r.info ? ` del respaldo del <b>${esc(new Date(r.info.fecha).toLocaleString('es-MX'))}</b>` : ''}.</p>${r.previo ? `<p class="qxr-mut">Lo anterior quedó en <b>${esc(r.previo.nombre)}</b>.</p>` : ''}<p>El programa se volverá a abrir.</p>`);
@@ -385,7 +426,7 @@ html[data-theme=dark] .qxr-dlg{background:#111D33;color:#EDF2F9;border:1px solid
     const ult = L[0], hoy = ymd(), diarioHoy = L.some((r) => r.motivo === 'diario' && r.fecha === hoy);
     el.innerHTML = `<div class="qxr">
       <div class="qxr-row"><h3>Respaldos del ecosistema</h3><span class="qxr-sp"></span><span class="qxr-tag">👑 Solo Admin master</span></div>
-      <div class="qxr-mut">Un .zip con toda la carpeta <b>${esc(raiz ? raiz.name : 'QORVEX')}</b> (usuarios, configuraciones y datos de Manager, Mobile y Surtido). Se hace uno diario al abrir el primer programa del día y se guardan ${RET_DIAS} días.</div>
+      <div class="qxr-mut">Un .zip con toda la carpeta <b>${esc(raiz ? raiz.name : 'QORVEX')}</b> (usuarios, configuraciones y datos de Manager, Mobile y Supply). Se hace uno diario al abrir el primer programa del día y se guardan ${RET_DIAS} días.</div>
       <div class="qxr-box"><div class="qxr-row"><span>Carpeta de respaldo en este equipo: ${h ? `<b>${esc(h.name)}</b> ${pm === 'granted' ? '<span class="qxr-ok">· autorizada</span>' : '<span class="qxr-warn">· falta autorizar</span>'}` : '<span class="qxr-warn">sin elegir</span>'}</span><span class="qxr-sp"></span>
         ${h && pm !== 'granted' ? '<button class="qxr-b p" data-r="aut">Autorizar</button>' : ''}<button class="qxr-b" data-r="dir">${h ? 'Cambiar carpeta' : 'Elegir carpeta de respaldo'}</button></div>
         <div class="qxr-mut">Debe estar fuera de QORVEX (Documentos, un disco externo u otra nube) para que sirva si algo le pasa a OneDrive. Se recuerda en este equipo; los demás equipos pueden elegir la suya.</div></div>
@@ -394,7 +435,7 @@ html[data-theme=dark] .qxr-dlg{background:#111D33;color:#EDF2F9;border:1px solid
         ${L.length ? `<table class="qxr-t"><tr><th>Respaldo</th><th>Tipo</th><th>Tamaño</th><th></th></tr>${L.slice(0, 12).map((r, i) => `<tr><td>${esc(r.fecha)} ${esc(r.hora)}</td><td>${MOT[r.motivo]}</td><td>${tam(r.size)}</td><td style="text-align:right"><button class="qxr-b s" data-rest="${i}">Restaurar</button></td></tr>`).join('')}</table>${L.length > 12 ? `<div class="qxr-mut">y ${L.length - 12} más en la carpeta de respaldo.</div>` : ''}` : ''}
         <div class="qxr-row"><span class="qxr-mut">¿Mudas la carpeta o el respaldo está en otro lugar?</span><span class="qxr-sp"></span><button class="qxr-b" data-r="file" ${raiz ? '' : 'disabled'}>Restaurar desde un archivo .zip…</button></div></div>
       <div class="qxr-box qxr-danger"><div class="qxr-row"><b class="qxr-bad">Purgar: empezar de cero</b><span class="qxr-sp"></span><button class="qxr-b d" data-r="purge" ${raiz ? '' : 'disabled'}>Purgar…</button></div>
-        <div class="qxr-mut">Primero se hace un respaldo completo. Luego se borran los datos operativos de los 3 programas: capturas, planes, correcciones, etiquetas, tickets, historial, inventarios, auditorías y discrepancias; los folios vuelven a empezar. <b>Se conservan</b> usuarios y permisos, configuraciones, catálogos de Surtido y los archivos de Excel.</div></div>
+        <div class="qxr-mut">Primero se hace un respaldo completo. Luego se borran los datos operativos de los 3 programas: capturas, planes, correcciones, etiquetas, tickets, historial, inventarios, auditorías y discrepancias; los folios vuelven a empezar. <b>Se conservan</b> usuarios y permisos, configuraciones, catálogos de Supply y los archivos de Excel.</div></div>
     </div>`;
     const re = () => panel(el, ctx), base = { programa: ctx.programa, usuario: ctx.usuario };
     const on = (s, fn) => { const b = el.querySelector(s); if (b) b.onclick = async () => { try { await fn(b); } catch (e) { finPaso(); await aviso('Respaldos', `<p class="qxr-bad">${esc(e.message)}</p>`); re(); } }; };
@@ -407,7 +448,7 @@ html[data-theme=dark] .qxr-dlg{background:#111D33;color:#EDF2F9;border:1px solid
       if (!ctx.master) throw new Error('Solo el Admin master puede purgar.');
       if (!h) throw new Error('Primero elige la carpeta de respaldo: la purga siempre respalda antes.');
       if (!(await confirmar({ titulo: 'Purgar: empezar de cero', peligro: true, ok: 'Respaldar y purgar', escribir: 'PURGAR',
-        html: `<p>Se borrarán los <b>datos operativos</b> de Manager, Mobile y Surtido en <b>${esc(raiz.name)}</b>. Antes se guarda un respaldo completo en <b>${esc(h.name)}</b>.</p><p>Se conservan usuarios y permisos, configuraciones, catálogos de Surtido y los Excel.</p><p class="qxr-mut">Pide a todos que cierren los programas. Cada equipo descartará sus capturas pendientes al volver a abrir.</p>` }))) return;
+        html: `<p>Se borrarán los <b>datos operativos</b> de Manager, Mobile y Supply en <b>${esc(raiz.name)}</b>. Antes se guarda un respaldo completo en <b>${esc(h.name)}</b>.</p><p>Se conservan usuarios y permisos, configuraciones, catálogos de Supply y los Excel.</p><p class="qxr-mut">Pide a todos que cierren los programas. Cada equipo descartará sus capturas pendientes al volver a abrir.</p>` }))) return;
       const r = await purgar(raiz, { ...base, pedir: true }); finPaso();
       await aviso('Purga terminada', `<p>Se borraron <b>${r.archivos}</b> archivos de datos operativos.</p><p class="qxr-mut">Respaldo previo: <b>${esc(r.previo.nombre)}</b>.</p><p>El programa se volverá a abrir.</p>`);
       if (ctx.alTerminar) ctx.alTerminar('purgar'); else location.reload();

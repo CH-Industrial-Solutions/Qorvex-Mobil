@@ -66,13 +66,13 @@
     const fr = $('#mvFrom', m), to = $('#mvTo', m), jb = $('#mvJob', m);
     wireScan(fr, (i) => {
       const v = norm(i.value); if (!v) return;
-      if (!LABEL.test(v)) { beep('err'); setMsg(i, `«${esc(v)}» no tiene formato de etiqueta QORVEX (ej. VAAA0001)`); i.select(); return; }
+      if (!LABEL.test(v)) { beep('err'); setMsg(i, `«${esc(v)}» no tiene formato de etiqueta QORVEX (ej. VAA001)`); i.select(); return; }
       { const lo = window.QXlabelOpErr && QXlabelOpErr(v, st.type); if (lo) { beep('err'); setMsg(i, lo); i.select(); return; } } // V 14.9
       st.from = v; st.pick.clear(); if (st.to === v) st.to = ''; beep('ok'); renderMove(); setTimeout(() => $('#mvTo') && $('#mvTo').focus(), 30);
     });
     wireScan(to, (i) => {
       const v = norm(i.value); if (!v) return;
-      if (!LABEL.test(v)) { beep('err'); setMsg(i, `«${esc(v)}» no tiene formato de etiqueta QORVEX (ej. VAAA0001)`); i.select(); return; }
+      if (!LABEL.test(v)) { beep('err'); setMsg(i, `«${esc(v)}» no tiene formato de etiqueta QORVEX (ej. VAA001)`); i.select(); return; }
       { const lo = window.QXlabelOpErr && QXlabelOpErr(v, st.type); if (lo) { beep('err'); setMsg(i, lo); i.select(); return; } } // V 14.9
       if (v === st.from) { beep('err'); setMsg(i, 'El destino no puede ser el mismo contenedor origen'); i.select(); return; }
       st.to = v; beep('ok'); renderMove(); setTimeout(() => $('#mvJob') && $('#mvJob').focus(), 30);

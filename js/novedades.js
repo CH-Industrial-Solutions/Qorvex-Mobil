@@ -10,6 +10,10 @@
   const FRASE = 'Esta actualización agrega el respaldo diario de todo QORVEX.';
   const NOV = {
     motor: [
+      ['👥', 'Usuarios y permisos para todo QORVEX', 'CONFIG › Usuarios y permisos es la misma pantalla en Manager, Mobile y Surtido: Cuentas y solicitudes, Permisos por usuario, Permisos por rol, Supervisores y Montacarguistas, con pestañas Manager | Mobile | Surtido. Un supervisor dado de alta en cualquier programa se puede elegir en los tres.'],
+      ['🧭', 'Configuración de cada programa', 'Arriba de CONFIG: Manager | Mobile | Surtido. Las otras pestañas abren ese programa directo en su Configuración con tu sesión. Cada Administrador ve solo las de sus programas.'],
+      ['🔑', 'Una sola sesión', 'Manager, Mobile y Surtido comparten la sesión en el equipo: entras en uno y los otros abren ya con tu usuario. F5 ya no pide la contraseña. Tras los minutos sin uso o al volver de una suspensión, QORVEX se bloquea y pide tu contraseña sin perder nada, y el modo Editor se libera. Termina al presionar Salir en cualquiera o al cerrar todas sus ventanas.'],
+      ['🤝', 'Tomar el control', 'Si quien es Editor lleva 5 minutos sin actividad, al entrar aparece «Tomar el control»; esa persona pasa a Consulta y le llega un aviso.'],
       ['🔤', 'IDs sin I, O ni Q', 'En las etiquetas, después de la inicial del componente ya no se usan la I, la O ni la Q para que no se confundan con 1 y 0 al leer (AAH9999 → AAJ0001). Las etiquetas ya impresas siguen funcionando.'],
       ['🚪', 'Cerrar sesión más claro', 'Al salir vuelves directo al inicio de sesión. Si tienes algo sin guardar (archivos, Configuración o Permisos por usuario; Planes solo cuenta si lo editaste, no por el cruce automático) te pregunta: Guardar y cerrar sesión, Salir sin guardar o Cancelar. Por inactividad, si hay pendientes, solo pasa a modo Consulta sin cerrar tu sesión.'],
       ['🗂', 'Configuración por carpetas', 'CONFIG abre 7 carpetas: Usuarios y permisos, Turnos y calendario, Etiquetas e impresión, Reportes, Apariencia, Seguridad y sesiones, y Carpeta y respaldos. Un solo «Guardar configuración» en la banda.'],
@@ -23,12 +27,15 @@
       ['👁', 'Ver contraseña', 'Todos los campos de contraseña tienen un botón con un ojo.'],
     ],
     mobile: [
+      ['👥', 'Usuarios y permisos para todo QORVEX', 'Configuración › Config › Usuarios y permisos es la misma pantalla de Manager y Surtido: cuentas, solicitudes, permisos por usuario y por rol, supervisores y montacarguistas.'],
+      ['🧭', 'Configuración de cada programa', 'Arriba de Configuración: Manager | Mobile | Surtido. Las otras pestañas abren ese programa directo en su Configuración con tu sesión.'],
+      ['🔑', 'Una sola sesión', 'Mobile comparte la sesión con Manager y Surtido en el equipo. F5 ya no pide la contraseña. Tras los minutos sin uso o al volver de una suspensión, se bloquea y pide tu contraseña sin perder lo capturado (o cambias de usuario). Termina al presionar Salir o al cerrar todas las ventanas de QORVEX.'],
       ['🔤', 'IDs sin I, O ni Q', 'Las etiquetas nuevas ya no usan I, O ni Q después de la inicial del componente, para leerlas sin confundirlas con 1 y 0. Las anteriores se siguen escaneando igual.'],
       ['🔒', 'Permisos por usuario', 'El Administrador puede darte o quitarte funciones (Validación, Mover, Etiquetas, Registros…) y acciones (eliminar, Excel, cancelar entregas) sin cambiar tu rol. Lo que no tengas se ve con candado; los cambios aplican en menos de un minuto. Si un permiso es temporal, un día antes te sale un aviso.'],
       ['🏷', 'Etiquetas por operación', 'Si escaneas una etiqueta de otra operación (por ejemplo una S en Validación), suena la alerta y no deja seguir. Las etiquetas viejas se aceptan como siempre.'],
       ['▦', 'BCM y Llaves: escanea la caja o la PC', 'Sin elegir modo: si escaneas el código de la PC, Mobile saca el JOB solo (BCM: letra + lote + job · Llaves: fecha + job + lote). Un código que no se reconoce se rechaza.'],
       ['🗄', 'Respaldo diario de todo QORVEX', 'Si Mobile es el primero en abrirse en el día, guarda el respaldo de todo el ecosistema.'],
-      ['📁', 'Carpeta corregida', 'Las capturas se guardan siempre en Manager Sequence; lo que quedó en la raíz se acomodó solo.'],
+      ['📁', 'Carpeta corregida', 'Las capturas se guardan siempre en QORVEX Manager; lo que quedó en la raíz se acomodó solo.'],
       ['🧹', 'Después de una purga o restauración', 'Al abrir, la tableta descarta sus capturas pendientes y copias locales para no subir datos viejos.'],
       ['👁', 'Ver contraseña', 'Todos los campos de contraseña tienen un botón con un ojo.'],
     ],

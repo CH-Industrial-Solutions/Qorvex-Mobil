@@ -16,7 +16,7 @@
   'use strict';
   const JOBSEL = 'input.job, input.cj', CONTSEL = '#cont, input.cc, #eC';
   const LABEL = /^[A-Z]{1,4}\d{3,4}$/;          // etiqueta QORVEX: CAA0001 (nueva) o CA001 (anterior)
-  const LABEL_STRICT = /^([VSR]?[A-Z]{3}\d{4}|[A-Z]{2}\d{3})$/; // V 14.9: VAAA0001 (con letra de la operación) o AAA0001 / AA001
+  const LABEL_STRICT = /^([VSR][A-Z]{2,3}\d{3,4}|[A-Z]{3}\d{4}|[A-Z]{2}\d{3})$/; // Progresivo 3+3/3+4/4+4 con letra de operación o formatos anteriores
   const JOBLIKE = /^([A-Z]{0,3}\d{5,}|\d{1,6})$/;
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const up = (v) => String(v ?? '').replace(/[\x00-\x1f\x7f]/g, '').trim().toUpperCase();

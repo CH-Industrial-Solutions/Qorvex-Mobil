@@ -4,7 +4,7 @@
    QORVEX MOBILE · V 13.05 — Seguridad
    - Carpeta nueva: el primer registro es el Admin master (Data Base\Seguridad).
    - Config_QORVEX.json modificado fuera de QORVEX: se avisa (no bloquea).
-   - Cierre de sesión por inactividad (CONFIG del Manager → Seguridad).
+   - Sesión compartida con Manager y Surtido (sin cierre por inactividad desde V 14.9.24).
    ===================================================================== */
 (function () {
   'use strict';
@@ -37,23 +37,7 @@
   /* Sin usuarios en la tableta: el mismo inicio de sesión (con registro del primer Supervisor / Admin) */
   window.renderSetup = renderSetup = function () { renderLogin(); };
 
-  /* ---------- Cierre de sesión por inactividad ---------- */
-  let last = Date.now(), warn = null;
-  ['pointerdown', 'keydown', 'touchstart', 'input', 'wheel'].forEach((ev) => document.addEventListener(ev, () => { last = Date.now(); if (warn) { warn.close(); warn = null; } }, true));
-  setInterval(() => {
-    if (!ME) { last = Date.now(); return; }
-    const c = cfgQ(), min = c && c.mobile && c.mobile.idleMin != null ? +c.mobile.idleMin : 15;
-    if (!min) return;
-    const idle = Date.now() - last, lim = min * 60000;
-    if (idle >= lim) {
-      if (pendingCount() > 0) { if (!warn) warn = modal({ title: 'Lecturas sin enviar', body: `<div class="banner warn">Hay <b>${pendingCount()}</b> lectura(s) sin SUBMIT. La sesión sigue abierta para que no se pierdan: toca <b>SUBMIT</b> o <b>Salir</b>.</div>`, buttons: [{ t: 'Entendido', cls: 'primary' }] }); return; }
-      if (warn) { warn.close(); warn = null; }
-      document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
-      logout(); toast(`Sesión cerrada por ${min} min sin uso`, 'info', 7000); last = Date.now();
-    } else if (idle >= lim - 60000 && !warn) {
-      warn = modal({ title: 'Sesión por cerrarse', body: '<div class="banner info">Tu sesión se cerrará en <b>1 minuto</b> por falta de uso.</div>', buttons: [{ t: 'Sigo aquí', cls: 'primary', fn: () => { last = Date.now(); warn = null; } }] });
-    }
-  }, 10000);
+  /* Política estricta: cada programa pide usuario y contraseña al abrir, y cierra la sesión por inactividad o suspensión (QXBloqueo). */
 
   const css = document.createElement('style');
   css.textContent = `.lg-key{display:block;text-align:center;font-size:13px;font-weight:700;margin-top:2px;text-decoration:none;color:#1E88FF}

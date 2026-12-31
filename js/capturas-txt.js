@@ -36,11 +36,16 @@
   const idb = () => new Promise((res, rej) => { const r = indexedDB.open('qorvex-mobile', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   async function kv(k, v) {
     let db; try { db = await idb(); } catch (e) { QXcarpeta.warnStore(e); throw e; } // V 13.07: aviso visible
-    return new Promise((res, rej) => {
+    const val = v && v._qxNativeDir ? { __qxNativeDir: true, path: v._nativePath } : v;
+    const raw = await new Promise((res, rej) => {
       const t = db.transaction('kv', v === undefined ? 'readonly' : 'readwrite'), s = t.objectStore('kv');
-      const q = v === undefined ? s.get(k) : s.put(v, k);
+      const q = v === undefined ? s.get(k) : s.put(val, k);
       q.onsuccess = () => res(v === undefined ? q.result : true); q.onerror = () => rej(q.error);
     });
+    if (v === undefined && raw && raw.__qxNativeDir && raw.path && window.QorvexNative && QorvexNative.dirHandle) {
+      return QorvexNative.dirHandle(raw.path);
+    }
+    return raw;
   }
 
   /* ---------- Formato de línea ---------- */
@@ -73,7 +78,7 @@
     const g = (h) => String(o[nh(h)] ?? '').trim(), ed = g('Editado'), mE = ed.match(/\((\d+)\)/);
     return { id: Number(g('ID')), ts: tsOf(g('Fecha'), g('Hora')), emp: g('No. Empleado').toUpperCase(), name: g('Nombre'), comp: g('Componente') === 'Harness' ? 'Arnés' : g('Componente'),
       plates: g('Placas').toUpperCase(), cont: g('Contenedor').toUpperCase(), job: g('Job').toUpperCase(), lote: Number(g('Lote')) || 0, ses: '', type, shift: g('Turno') || undefined, sup: g('Supervisor'),
-      ed: /^s[ií]/i.test(ed) ? (mE ? +mE[1] : 1) : 0, del: null, src: 'txt', motivo: g('Motivo') };
+      ed: /^s[ií]/i.test(ed) ? (mE ? +mE[1] : 1) : 0, del: null, src: 'txt', motivo: g('Motivo'), asn: g('ASN') };
   }
 
   /* ---------- Pendientes: capturas nuevas, ediciones y bajas ---------- */
@@ -168,8 +173,20 @@
     if (typeof XLSX === 'undefined') return;
     let fh; try { fh = await X.dir.getFileHandle('Entregas.xlsx'); } catch (e) { X.entx = new Set(); X.entxMap = new Map(); X.entAt = 0; return; }
     const f = await fh.getFile(); if (f.lastModified === X.entAt) return;
-    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets.Form1 || wb.Sheets[wb.SheetNames[0]];
-    const rows = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) : [];
+    let rows = null;
+    if (window.QorvexEngine && window.QorvexEngine.readXlsx && fh._nativePath) {
+      try {
+        const res = await window.QorvexEngine.readXlsx(fh);
+        if (res && res.ok && res.data) {
+          const sn = res.data.Form1 ? 'Form1' : (res.sheets && res.sheets[0]);
+          rows = sn ? (res.data[sn] || []) : [];
+        }
+      } catch (err) { console.warn('QorvexEngine.readXlsx Entregas fallback JS:', err); }
+    }
+    if (!rows) {
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets.Form1 || wb.Sheets[wb.SheetNames[0]];
+      rows = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) : [];
+    }
     X.entxMap = new Map(); rows.slice(1).forEach((r) => { const id = String(r[5] ?? '').trim().toUpperCase(); if (id) X.entxMap.set(id, { fecha: typeof r[2] === 'number' ? fDT(Math.round((r[2] - 25569) * 864e5) + new Date().getTimezoneOffset() * 60000) : String(r[2] ?? ''), name: String(r[4] ?? '').trim() }); });
     X.entx = new Set(X.entxMap.keys()); X.entAt = f.lastModified;
   }
@@ -189,7 +206,15 @@
     const f = await hit.h.getFile(), sig = `${hit.n}|${f.lastModified}|${f.size}`; if (sig === X.planAt) return;
     let rows;
     if (/\.txt$/i.test(hit.n)) rows = (await f.text()).replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split('\t'));
-    else { const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]]; rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }); }
+    else {
+      if (window.QorvexEngine && window.QorvexEngine.readXlsx && hit.h._nativePath) {
+        try {
+          const res = await window.QorvexEngine.readXlsx(hit.h);
+          if (res && res.ok && res.data && res.sheets && res.sheets[0]) rows = res.data[res.sheets[0]] || [];
+        } catch (err) { console.warn('QorvexEngine.readXlsx Plan fallback JS:', err); }
+      }
+      if (!rows) { const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]]; rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }); }
+    }
     X.plan = new Set(rows.slice(1).map((r) => normJob(r[1])).filter(Boolean)); X.planAt = sig;
     // V 13.07.02: CIA de cada job (columna D «Cia», o la que se llame Cia) para la ayuda visual al escanear
     const hd = (rows[0] || []).map((h) => String(h).trim().toLowerCase()), ci = hd.indexOf('cia') >= 0 ? hd.indexOf('cia') : 3;
@@ -237,18 +262,47 @@
   }
 
   /* ---------- Configuración de QORVEX Manager ---------- */
+  // V 14.9.23: supervisores también desde las cuentas QORVEX compartidas (usuarios/cuentas): Admin master y quien tenga
+  // puesto Supervisor o Administrador aprobado en Manager o en Mobile, aunque Manager aún no lo haya guardado en Config_QORVEX.json
+  // V 14.9.26: la regla es la del catálogo común (QXAuth.esSupervisor): incluye también a los de Surtido
+  const supRolCuenta = (a) => {
+    if (a.rol_global === 'admin_master') return 'admin';
+    const p = a.permisos || {}, r = (k) => (p[k] && p[k].estado === 'aprobado' ? p[k].rol || '' : '');
+    return [r('mobile'), r('motor')].find((x) => QXperm.isSupRole(x)) || '';
+  };
+  async function readCentralSups() {
+    const root = X.rootDir || X.dir;
+    if (!window.QXAuth || !root) { X.cSup = null; return; }
+    try {
+      const accs = await QXAuth.listAccounts(root);
+      X.cSup = {
+        known: new Set(accs.map((a) => String(a.usuario).toUpperCase())),
+        list: accs.filter((a) => (QXAuth.esSupervisor ? QXAuth.esSupervisor(a) : a.activo !== false && (a.estado_cuenta || 'activo') === 'activo' && supRolCuenta(a)))
+          .map((a) => ({ emp: String(a.usuario).toUpperCase(), name: a.nombre || a.usuario, active: true }))
+          .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'))
+      };
+    } catch (e) { console.warn('cuentas QORVEX (supervisores)', e); X.cSup = null; }
+  }
+  /** V 14.9.26: permisos por rol comunes (QORVEX/usuarios/permisos_rol.json → mm); mandan sobre los de Config_QORVEX.json */
+  async function leePermsCentral() {
+    if (!window.QXAuth || !X.rootDir) { X.prMM = null; return; }
+    try { const pr = await QXAuth.leerPermisosRol(X.rootDir); X.prMM = pr && pr.mm ? pr.mm : null; } catch (e) { console.warn('permisos_rol.json', e); }
+  }
+  window.QXrefrescaCentral = async () => { await readCentralSups(); await leePermsCentral(); if (X.cfg) applyConfig(X.cfg); };
   async function readConfig() {
+    await readCentralSups(); await leePermsCentral();
     try {
       const raw = await QXcarpeta.cfgRead(X.dir); // V 13.07: Data Base\Ajustes (o la raíz de versiones anteriores)
       if (!raw) { const nf = new Error('sin config'); nf.name = 'NotFoundError'; throw nf; }
       const c = JSON.parse(raw.text);
+      if (!X.prMM && c.perms && X.rootDir && window.QXAuth) { try { await QXAuth.guardarPermisosRol(X.rootDir, { mm: QXperm.norm(c.perms) }, 'Mobile (de Config_QORVEX.json)'); X.prMM = QXperm.norm(c.perms); } catch (e) { /* sin permiso de escritura */ } }
       X.seal = await QXsec.sealCheck(c); X.tamper = false; X.sealBad = X.seal === 'mal'; X.master = await QXsec.readMaster(X.dir);
       applyConfig(c); jset(KX.cfg, c);
     } catch (e) {
       if (e && e.name === 'NotFoundError') { // carpeta nueva: se empieza de cero, también los usuarios
         X.cfg = null; jset(KX.cfg, null);
         const cfg = lsGet(K.cfg, null) || JSON.parse(JSON.stringify(DEF_CFG));
-        delete cfg.fromMotor; cfg.supervisors = []; cfg.holidays = []; cfg.shifts = JSON.parse(JSON.stringify(DEF_CFG.shifts));
+        delete cfg.fromMotor; cfg.supervisors = X.cSup ? X.cSup.list.slice() : []; cfg.holidays = []; cfg.shifts = JSON.parse(JSON.stringify(DEF_CFG.shifts));
         S.users = [];
         try { localStorage.setItem(K.cfg, JSON.stringify(cfg)); localStorage.setItem(K.users, JSON.stringify(S.users)); } catch (x) {}
         S.cfg = cfg;
@@ -303,6 +357,7 @@
   const schedulePush = () => { clearTimeout(pTmr); pTmr = setTimeout(() => pushUsers().catch((e) => toast(`No se pudo guardar el usuario en la carpeta: ${explain(e)}`, 'warn', 6000)), 300); };
   function applyConfig(c) {
     if (!c || !Array.isArray(c.shifts)) return;
+    if (X.prMM) c.perms = X.prMM; // V 14.9.26: permisos por rol comunes
     if (X.master) QXsec.enforceMaster(c.users = c.users || [], X.master); // V 13.05: el Admin master conserva rol y contraseña
     X.cfg = c;
     const cfg = lsGet(K.cfg, null) || JSON.parse(JSON.stringify(DEF_CFG));
@@ -310,7 +365,9 @@
     // V 14.4: supervisores = usuarios con rol Supervisor o Administrador (más los de la lista anterior mientras el Manager no la migre)
     { const ad = (c.users || []).filter((u) => QXperm.isSupRole(u.role) && u.active !== false && u.status !== 'pendiente').map((u) => ({ emp: String(u.emp).toUpperCase(), name: u.name, active: true }));
       (c.supervisors || []).filter((x) => x.active !== false && !ad.some((a) => a.emp === String(x.emp).toUpperCase())).forEach((x) => ad.push({ emp: String(x.emp).toUpperCase(), name: x.name, active: true }));
-      cfg.supervisors = ad; }
+      // V 14.9.23: quien tiene cuenta QORVEX se decide por su cuenta (se agrega si es Supervisor / Admin, se quita si ya no)
+      if (X.cSup) { const k = X.cSup.known; cfg.supervisors = ad.filter((a) => !k.has(a.emp)).concat(X.cSup.list); cfg.supervisors.sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')); }
+      else cfg.supervisors = ad; }
     cfg.holidays = c.holidays || []; cfg.fromMotor = c.updated || 'sí';
     try { localStorage.setItem(K.cfg, JSON.stringify(cfg)); } catch (e) {}
     S.cfg = cfg;
@@ -323,6 +380,8 @@
       if (l && (l.pwAt || 0) > (cu.pwAt || 0)) Object.assign(u, { pw: l.pw, pwAt: l.pwAt, must: !!l.must });
       return u;
     }).filter((u) => u.emp && u.pw);
+    // V 14.9.24: las cuentas QORVEX que entraron aquí siguen aunque Manager aún no las guarde en Config_QORVEX.json
+    loc.filter((l) => l.central && !next.some((n) => n.emp === l.emp)).forEach((l) => next.push(l));
     try { localStorage.setItem(K.users, JSON.stringify(next)); } catch (e) {}
     S.users = next;
     cfg.wall = c.brand && +c.brand.wall === 2 ? 2 : 1; try { localStorage.setItem(K.cfg, JSON.stringify(cfg)); localStorage.setItem('qx_wall', cfg.wall); } catch (e) {}
@@ -549,7 +608,7 @@
   // y, si en otro equipo se purgó o restauró (época nueva), descarta capturas pendientes y copias locales.
   async function prepRaiz(root) {
     const R = window.QXRespaldo; if (!R || !root) return false;
-    try { const n = await R.acomodarRaiz(root); if (n) console.info('QORVEX: carpetas de la raíz acomodadas en Manager Sequence', n); } catch (e) { console.warn('acomodar raíz', e); }
+    try { const n = await R.acomodarRaiz(root); if (n) console.info('QORVEX: carpetas de la raíz acomodadas en QORVEX Manager', n); } catch (e) { console.warn('acomodar raíz', e); }
     try {
       return await R.revisarEpoca(root, 'mobile', () => {
         ['vm_records', 'vm_changes', 'vm_seq', KX.snap, KX.last, KX.xpend, 'qx_bk'].forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* nada */ } });
@@ -566,6 +625,9 @@
       if (!(await QXcarpeta.alive(dir))) { toast(`La carpeta «${dir.name}» ya no está disponible. Elige la carpeta raíz QORVEX.`, 'warn', 7000); X.probe = 'gone'; return false; }
       if (await prepRaiz(dir)) { try { await kv('dir', dir); } catch (e) { /* nada */ } location.reload(); return false; }
       const workDir = await window.QXAuth.resolveWorkDir(dir, 'mobile', true);
+      if (window.QorvexNative && dir._qxNativeDir && QorvexNative.setRootPath) {
+        try { await QorvexNative.setRootPath(dir._nativePath); } catch (e) { console.warn('setRootPath', e); }
+      }
       { const sn = jget(KX.snap, { folder: '' }); loadAll(); const n = pendN();
         if (sn.folder && sn.folder !== workDir.name && n && !(await confirmBox('Otra carpeta', `<div>Hay <b>${fmtN(n)}</b> captura(s) sin enviar de la carpeta <b>${esc(sn.folder)}</b>.</div><div>¿Las envío a <b>${esc(workDir.name)}</b>? Si no, cancela y usa <b>Exportar y limpiar</b> antes de cambiar de carpeta.</div>`, 'Enviar a esta carpeta', false))) return false; }
       X.rootDir = dir; X.dir = workDir; X.probe = 'ok'; try { await kv('dir', dir); } catch (e) { console.warn('No se pudo recordar la carpeta', e); }
@@ -579,28 +641,71 @@
       toast(explain(e), 'err', 6000); return false;
     }
   }
+  // Actualización reactiva por evento nativo Windows (ReadDirectoryChangesW)
+  if (window.QorvexEngine && QorvexEngine.onFsChanged) {
+    let _mobDeb = null;
+    QorvexEngine.onFsChanged((ev) => {
+      if (!ev || !Array.isArray(ev.paths)) return;
+      if (!ev.paths.some((p) => /entregas\.xlsx|planes|config_qorvex|QORVEX Manager/i.test(p))) return;
+      clearTimeout(_mobDeb);
+      _mobDeb = setTimeout(() => {
+        try { if (X.dir) { readEntregas().catch(() => {}); readPlan().catch(() => {}); } } catch (_) {}
+      }, 500);
+    });
+  }
   async function busyRun(msg, fn) {
     return QXportal.run(msg, fn); // V 13.07: portal con el engrane CH
   }
 
-  /* ---------- Pantalla inicial: carpeta de trabajo ---------- */
+  /* ---------- Política de acceso estricto: siempre pedir usuario y contraseña al abrir ---------- */
+  async function reanudar() {
+    if (window.QXSesion && QXSesion.limpiarSesion) QXSesion.limpiarSesion();
+    ssSet(SS.sess, null);
+    return false;
+  }
+  window.QXreanudar = reanudar;
+  // Otro programa pidió abrir la Configuración de Mobile
+  if (window.QXConfigTabs) QXConfigTabs.escuchar({ programa: 'mobile', listo: () => typeof ME !== 'undefined' && !!ME && cfgTabs().some((t) => t[0] === 'cfg'), ir: () => { showTab('cfg'); } });
+  // Cierre de sesión por inactividad y al volver de suspensión (siempre vuelve a pedir acceso)
+  if (window.QXBloqueo) QXBloqueo.iniciar({
+    usuario: () => (typeof ME !== 'undefined' && ME ? { usuario: ME.emp, nombre: ME.name } : null),
+    raiz: () => X.rootDir,
+    logo: QM_D,
+    alExpirar: (motivo) => {
+      if (typeof ME === 'undefined' || !ME) return;
+      document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
+      logout();
+      toast(motivo === 'susp' ? 'Sesión cerrada porque el equipo estuvo suspendido. Inicia sesión de nuevo.' : 'Sesión cerrada por inactividad. Inicia sesión de nuevo.', 'warn', 8000);
+    },
+    cambiarUsuario: () => { logout(); return true; },
+  });
+
+  /* ---------- Pantalla inicial: carpeta de trabajo (V 14.9.24: mismo diseño que Manager) ---------- */
   async function gate() {
-    let saved = null; try { saved = await kv('dir'); } catch (e) {}
-    app().innerHTML = `<div class="login-page">${hero()}
-      <div class="login-card"><form id="f" onsubmit="return false">
-        ${avatar()}
-        <div class="l-head"><h2>Carpeta de trabajo</h2><div class="muted">Elige la carpeta raíz compartida <b>QORVEX</b> (se abrirá automáticamente <b>Manager Sequence</b>). Cada usuario guarda sus capturas en su propio TXT, sin importar el equipo.</div></div>
-        <div class="muted" style="font-size:12.5px;margin:0 0 12px;text-align:left">Al entrar, tus capturas se guardan en <b>Validation\\Validacion_&lt;No. empleado&gt;_aaaa-mm.txt</b> (y Sequence, Returns, Delivery). Ya no hay que elegir TAB1 o TAB2. Este equipo: <b>${esc(devLabel())}</b>.</div>
-        ${saved && X.probe === 'gone' ? `<div class="banner warn" style="margin:0 0 10px"><div>La carpeta <b>«${esc(saved.name)}»</b> ya no está disponible (se movió, se renombró o no está sincronizada). Elige la carpeta Data Base.</div></div>` : ''}
-        ${saved && X.probe !== 'gone' ? `<button class="btn primary xl" type="button" id="gRe">Reconectar «${esc(saved.name)}»</button><p class="muted" style="font-size:12.5px;margin-top:8px">¿Otra carpeta (proyecto nuevo)? Un Supervisor / Admin la cambia ya dentro de QORVEX.</p>`
-          : '<button class="btn primary xl" type="button" id="gPick">Seleccionar carpeta</button>'}
-        <a href="#" id="gSkip" class="muted l-help">Continuar sin carpeta (las capturas quedan pendientes)</a>
-      </form></div></div>`;
-    startClock();
-    const go = async (useSaved) => { const ok = await connect(useSaved); if (ok) { clearInterval(clockTimer); boot(); } };
+    let saved = null;
+    if (!window.QorvexNative) {
+      try { saved = await kv('dir'); } catch (e) {}
+    }
+    const wall = (() => { try { return +(localStorage.getItem('qx_wall') || 1) === 2 ? 2 : 1; } catch (e) { return 1; } })();
+    app().innerHTML = `<div class="lg-page" style="background-image:url('img/fondo-login-${wall}.jpg')"><span class="lg-chmark qx-cm"><img src="img/logo-ch-blanco.svg" alt="CH Industrial Solutions"></span>
+      <div class="lg-card">
+        <div class="lg-brand"><span class="qx-cm"><img src="${document.documentElement.dataset.theme === 'light' ? QM_L : QM_D}" alt="QORVEX" style="height:54px"></span><div class="lg-bt"><b>QORVEX Mobile</b><small>Validación y Secuencia</small></div></div>
+        <div class="lg-pane" style="width:100%">
+          <h2>Iniciar sesión</h2>
+          <p class="muted">Primero conecta la carpeta compartida raíz <b>QORVEX</b>: ahí se validan los usuarios y se guardan tus capturas en <b>QORVEX Manager</b>.</p>
+          ${saved && X.probe === 'gone' ? `<div class="banner warn" style="margin:0 0 12px"><div>La carpeta <b>«${esc(saved.name)}»</b> ya no está disponible (se movió, se renombró o no está sincronizada). Elige la carpeta raíz QORVEX.</div></div>` : ''}
+          ${saved && X.probe === 'prompt' ? '<p class="muted" style="margin:-4px 0 10px">El navegador pide confirmar el permiso de lectura y escritura de la carpeta guardada.</p>' : ''}
+          ${saved && X.probe !== 'gone' ? `<button class="btn primary xl" type="button" id="gRe">Reconectar «${esc(saved.name)}»</button><p class="muted small" style="margin-top:8px">¿Otra carpeta (proyecto nuevo)? Un Supervisor / Admin la cambia ya dentro de QORVEX.</p>`
+            : '<button class="btn primary xl" type="button" id="gPick">Seleccionar carpeta raíz QORVEX</button>'}
+          <p class="muted small" style="margin-top:6px"><a href="#" id="gSkip">Continuar sin carpeta</a> (las capturas quedan pendientes) · Equipo ${esc(devLabel())}</p>
+        </div>
+        <div class="lg-foot"><a href="#" data-legal>Aviso legal · Términos · Privacidad</a><span>© 2026 QORVEX</span></div>
+      </div></div>`;
+    const go = async (useSaved) => { const ok = await connect(useSaved); if (ok) { await reanudar(); boot(); } };
     if ($('#gRe')) $('#gRe').onclick = () => go(true);
     if ($('#gPick')) $('#gPick').onclick = () => go(false);
-    $('#gSkip').onclick = (e) => { e.preventDefault(); clearInterval(clockTimer); setState('off'); boot(); };
+    $('#gSkip').onclick = (e) => { e.preventDefault(); setState('off'); boot(); };
+    document.querySelectorAll('[data-legal]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (window.QXlegal) QXlegal(); }));
   }
 
   /* ---------- Enganches con la app ---------- */
@@ -691,7 +796,7 @@
     m.innerHTML = `<div class="panel" style="max-width:720px;margin:30px auto;text-align:center">
       <h2>Elige a tu supervisor para empezar</h2>
       ${list.length ? '<div class="muted" style="margin:8px 0 16px">Las operaciones (Validación, Secuencia, Devolución, Entregas, Mover y Foleado) quedan registradas con tu supervisor (encargado). Se elige una vez y sirve hasta que salgas.</div><button class="btn primary xl" id="pickSup">Elegir supervisor</button>'
-        : `<div class="banner warn" style="margin-top:12px;text-align:left"><div>No hay supervisores en <b>${X.dir ? esc(X.dir.name) + ' / Ajustes / ' : ''}${CFG_FILE}</b>. Dalos de alta en <b>QORVEX Manager → CONFIG → Supervisores</b> y presiona <b>Guardar configuración</b>.${X.cfg && X.cfg.updated ? ` Última configuración leída: ${fDT(new Date(X.cfg.updated).getTime())}${X.cfg.by ? ` (${esc(X.cfg.by)})` : ''}.` : ''}</div></div><button class="btn primary xl" id="reSup" style="margin-top:14px">Volver a revisar</button>`}
+        : `<div class="banner warn" style="margin-top:12px;text-align:left"><div>No hay supervisores en <b>${X.dir ? esc(X.dir.name) + ' / Ajustes / ' : ''}${CFG_FILE}</b>. Asigna el puesto <b>Supervisor</b> o <b>Administrador</b> en <b>QORVEX Manager → CONFIG → Usuarios y permisos</b>.${X.cfg && X.cfg.updated ? ` Última configuración leída: ${fDT(new Date(X.cfg.updated).getTime())}${X.cfg.by ? ` (${esc(X.cfg.by)})` : ''}.` : ''}</div></div><button class="btn primary xl" id="reSup" style="margin-top:14px">Volver a revisar</button>`}
     </div>`;
     if ($('#pickSup')) $('#pickSup').onclick = () => supModal(false);
     if ($('#reSup')) $('#reSup').onclick = async () => { if (!X.dir) return toast('Primero conecta la carpeta (chip Base)', 'warn'); await sync({ ask: true, refresh: false }); loadAll(); if (sups().length) { toast('Supervisores encontrados', 'ok'); showTab('cap'); if (!$('#supChip')) renderShell(); } else toast('Aún no hay supervisores guardados en la configuración', 'warn', 5000); };
@@ -706,8 +811,9 @@
     const sub = title && title.querySelector('.sub'); if (sub) sub.textContent = 'Turnos, metas, permisos y usuarios · según los permisos de tu rol';
     const P = QXperm, mst = isMaster(), conn = !!X.dir;
 
-    /* Permisos por rol: todos los ven; solo el Admin master los cambia */
-    shPanel.insertAdjacentHTML('beforebegin', `<div class="panel" id="cfgPerms"><div class="sec-head"><h2>Permisos por rol</h2><span class="muted">${mst ? 'Tú, como 👑 Admin master, los otorgas' : 'Solo lectura · los otorga el 👑 Admin master'}</span><span class="spacer"></span>${mst && conn ? `<button class="btn primary" id="pmSave">${ICON.check} Guardar permisos</button>` : ''}</div>
+    /* Permisos por rol: todos los ven; solo el Admin master los cambia.
+       V 14.9.26: con la carpeta raíz QORVEX se ven y cambian en «Usuarios y permisos» (pantalla común de los tres programas) */
+    if (!(window.QXUsuariosUI && X.rootDir)) shPanel.insertAdjacentHTML('beforebegin', `<div class="panel" id="cfgPerms"><div class="sec-head"><h2>Permisos por rol</h2><span class="muted">${mst ? 'Tú, como 👑 Admin master, los otorgas' : 'Solo lectura · los otorga el 👑 Admin master'}</span><span class="spacer"></span>${mst && conn ? `<button class="btn primary" id="pmSave">${ICON.check} Guardar permisos</button>` : ''}</div>
       ${P.table(X.cfg && X.cfg.perms, mst && conn, 't')}
       <div class="muted" style="font-size:12.5px;margin-top:8px">${P.NOTE} Aplica igual en QORVEX Manager y en todas las tabletas.${conn ? '' : ' Conecta la carpeta Data Base para cambiarlos.'}</div></div>`);
     if ($('#pmSave')) $('#pmSave').onclick = async () => {
@@ -787,9 +893,34 @@
       <div class="muted" style="font-size:12.5px;margin-top:8px">La meta es del turno completo (todo el equipo). Aquí ves cuánto aportaste tú. El detalle por supervisor y por persona está en QORVEX Manager → PRODUCTIVIDAD.</div>`;
   };
 
-  // reintento automático
+  // reintento automático + watcher anti-bucle nativo Rust
   setInterval(() => { if (X.dir && !X.busy) sync({ refresh: false }); }, 60000); // también toma la configuración nueva del Manager
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && X.dir && !X.busy) sync(); });
+  let fsWatchUnreg = null, fsWatchTimer = null, idxSyncBusy = false, fsPendingMeta = false;
+  function bindFsWatcher() {
+    if (fsWatchUnreg || !window.QorvexEngine || !window.QorvexEngine.onFsChanged) return;
+    fsWatchUnreg = window.QorvexEngine.onFsChanged((ev) => {
+      if (!X.rootDir || !X.rootDir._nativePath || X.busy || idxSyncBusy) return;
+      const paths = (ev && Array.isArray(ev.paths)) ? ev.paths : [];
+      const interesting = !paths.length || paths.some((p) => /Config_QORVEX\.json|Planes_Generales\.txt|Validation\/|Sequence\/|Returns\/|Delivery\/|Moves\/|Foleado\/|TareasASN\//i.test(String(p)));
+      if (!interesting) return;
+      if (paths.some((p) => /Config_QORVEX\.json|Planes_Generales\.txt/i.test(String(p)))) fsPendingMeta = true;
+      clearTimeout(fsWatchTimer);
+      fsWatchTimer = setTimeout(async () => {
+        if (!X.rootDir || !X.rootDir._nativePath || X.busy || idxSyncBusy) return;
+        const doMeta = fsPendingMeta; fsPendingMeta = false;
+        idxSyncBusy = true;
+        try {
+          if (window.QorvexEngine.idxSync) await window.QorvexEngine.idxSync(X.rootDir._nativePath);
+          if (doMeta && typeof TAB !== 'undefined' && TAB !== 'cap' && X.dir && !X.busy) {
+            await sync({ refresh: false });
+          }
+        } catch (e) { console.warn('onFsChanged idxSync', e); }
+        finally { idxSyncBusy = false; }
+      }, 2500);
+    });
+  }
+  bindFsWatcher();
 
   const css = document.createElement('style');
   css.textContent = `.chip.xl{border:1px solid rgba(34,211,238,.35);border-radius:8px;margin-right:4px}
@@ -882,8 +1013,10 @@
   const _logout = logout;
   window.logout = logout = function (...a) {
     const emp = typeof ME !== 'undefined' && ME ? ME.emp : '';
+    if (window.QXAsnMob && QXAsnMob.releaseActive) { try { QXAsnMob.releaseActive(); } catch (_) {} }
     if (emp && !kicking && sesGet()) QXses.release(emp);
     sesSet(null);
+    if (window.QXSesion) QXSesion.cerrar(); // Política estricta: cerrar siempre la sesión local
     return _logout(...a);
   };
   setInterval(() => QXses.beat(), 60000);
@@ -895,17 +1028,38 @@
   if (!supported()) { setState('na'); boot(); }
   else {
     (async () => {
-      // V 13.07 (mismo criterio que el Manager): carpeta guardada + disponible + permiso → se conecta sola
-      QXcarpeta.persist();
-      let saved = null; try { saved = await kv('dir'); } catch (e) {}
-      X.probe = await QXcarpeta.probe(saved);
+      let saved = null;
+      // Contenedor nativo C++: leer/autodetectar carpeta raíz compartida y entrar directo al login sin pedir permiso
+      if (window.QorvexNative && QorvexNative.getRootDir) {
+        try {
+          const info = await QorvexNative.getRootDir();
+          if (info && info.path && info.exists) {
+            saved = QorvexNative.dirHandle(info.path);
+            X.probe = 'ok';
+          } else {
+            X.probe = info && info.path ? 'gone' : 'none';
+            gate();
+            return;
+          }
+        } catch (e) {
+          console.warn('QorvexNative root', e);
+          X.probe = 'none';
+          gate();
+          return;
+        }
+      } else {
+        QXcarpeta.persist();
+        try { saved = await kv('dir'); } catch (e) {}
+        X.probe = await QXcarpeta.probe(saved);
+      }
       if (X.probe === 'ok') {
         if (await prepRaiz(saved)) { location.reload(); return; }
-        const workDir = await window.QXAuth.resolveWorkDir(saved, 'mobile', true); // V 14.7: antes escribía en la raíz (duplicados)
+        const workDir = await window.QXAuth.resolveWorkDir(saved, 'mobile', true);
         X.rootDir = saved; X.dir = workDir;
-        if (ssGet(SS.sess, null)) { boot(); sync(); setTimeout(() => QXses.beat(), 1500); } // sesión abierta en esta pestaña: sigue igual (y revisa que no la hayan tomado en otro equipo)
-        else { await busyRun('Conectando carpeta…', async (step) => { await QXcarpeta.migrate(workDir); step('Cargando planes y capturas…'); await sync({ refresh: false }); }); boot(); }
-      } else gate(); // 'prompt' → Reconectar (se conserva la carpeta) · 'gone'/'none' → elegir carpeta
+        ssSet(SS.sess, null);
+        await busyRun('Conectando carpeta…', async (step) => { await QXcarpeta.migrate(workDir); step('Cargando planes y capturas…'); await sync({ refresh: false }); });
+        boot();
+      } else gate();
     })();
   }
   window.QXsync = sync; window.QXconnect = connect;

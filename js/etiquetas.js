@@ -12,14 +12,13 @@
 (function (G) {
   'use strict';
   const DIRN = 'Etiquetas', CONS = 'Etiquetas_Consecutivos.txt', LOCK = 'Etiquetas_candado.json';
-  const OPS = ['Validación', 'Secuencia', 'Devolución', 'Línea'], MAXQ = 500, MAXP = 9999; // V 13.07: AAA0001 … AAA9999 → AAB0001
+  const OPS = ['Validación', 'Secuencia', 'Devolución', 'Línea'], MAXQ = 500;
   const HEAD = ['Fecha', 'Hora', 'Equipo', 'No. Empleado', 'Nombre', 'Operacion', 'Componente', 'Linea', 'ID', 'Posicion', 'Lote', 'Estado', 'Impresora', 'Registrado', 'Motivo'];
-  const CHEAD = ['Operacion', 'Componente', 'Linea', 'Prefijo', 'Ultimo', 'Actualizado', 'Equipo'];
+  const CHEAD = ['Operacion', 'Componente', 'Linea', 'Prefijo', 'Ultimo', 'Actualizado', 'Equipo', 'Formato'];
   const RE = /^Etiquetas_([A-Z0-9_-]+)_(\d{4}-\d{2})\.txt$/;
   const T = { stale: 20000, wait: 15000, retry: 700, verify: 400 }; // candado (ms)
-  const QLOGO = 'img/q-claro.png'; // V 14.9: en la etiqueta solo va la Q (se puede cambiar reemplazando img/q-claro.png)
-  const GEAR = "img/ch-engrane.svg"; // V 14.9: engrane CH (sin letras) en la esquina libre de la etiqueta
-  try { [QLOGO, "img/ch-engrane.svg"].forEach((s) => { const pre = new Image(); pre.src = s; }); } catch (e) { /* sin navegador */ }
+  const QLOGO = 'img/q-claro.png'; // En la etiqueta solo va la Q (se puede cambiar reemplazando img/q-claro.png)
+  try { const pre = new Image(); pre.src = QLOGO; } catch (e) { /* sin navegador */ }
   const PKEY = 'qx_lbl_printer', FKEY = 'qx_lbl_formato';
 
   /* ---------- Configuración (Config_QORVEX.json → labels) ---------- */
@@ -49,33 +48,47 @@
   const escalaEt = (m) => Math.min(1, (152.4 - m.l - m.r) / 152.4, (PG_H - m.t - m.b) / 101.6);
   const escalaHoja = (m) => Math.min(1, (215.9 - m.l - m.r) / 199.9, (279.4 - m.t - m.b - 2.4) / 259); // hoja de secuencia: 199.9 × 259 mm
 
-  /* ---------- IDs (lógica pura) ----------
-     V 13.07: 3 letras + 4 números (AAA0001 … AAA9999 → AAB0001). Los IDs anteriores (AA001)
-     quedan en el registro, pero el consecutivo nuevo empieza su propia serie en 0001. */
-  const pad4 = (n) => String(n).padStart(4, '0');
-  const formatId = (p, n) => p + pad4(n);
-  function validPrefix(p) { return typeof p === 'string' && /^[A-Z]{3,4}$/.test(p); }
+  /* ---------- IDs (lógica pura · crecimiento progresivo 3+3 → 3+4 → 4+4) ----------
+     1.ª etapa 3+3: letra operación (V/S/R) + 2 letras (inicial fija + 1 letra) + 3 dígitos (VAA001…VAZ999).
+     2.ª etapa 3+4: primero crecen los números a 4 dígitos (VAA0001…VAZ9999).
+     3.ª etapa 4+4: después crecen las letras a 4 totales (VAAA0001…VAZZ9999).
+     Al cambiar de etapa nunca se repiten folios existentes en el historial. */
+  const STAGES = [
+    { L: 3, D: 3, pLen: 2, maxN: 999,  key: '3+3' }, // VAA001 … VAZ999 (22,977)
+    { L: 3, D: 4, pLen: 2, maxN: 9999, key: '3+4' }, // VAA0001 … VAZ9999 (229,977)
+    { L: 4, D: 4, pLen: 3, maxN: 9999, key: '4+4' }, // VAAA0001 … VAZZ9999 (5,289,471)
+  ];
+  const padD = (n, d = 3) => String(n).padStart(d, '0');
+  const formatId = (p, n, d = 4) => p + padD(n, d);
+  function validPrefix(p) { return typeof p === 'string' && /^[A-Z]{2,4}$/.test(p); }
   /** Prefijo de versiones anteriores (1 o 2 letras) → 3 letras: AA → AAA, BA → BAA, RA → RAA */
   function to3(v) { const t = String(v || '').trim().toUpperCase().replace(/[^A-Z]/g, ''); return t ? (t.length < 3 ? t.padEnd(3, 'A') : t.slice(0, 3)) : ''; }
-  /* V 14.9: el ID lleva al inicio la letra de la operación: V (Validación), S (Secuencia), R (Devolución)
-     + el prefijo de 3 letras del componente + 4 números: VAAA0005, SAAA0012, RAAA0001. El número continúa la
-     serie anterior (AAA0005 → VAAA0006). Las etiquetas anteriores (AAA0005, RAA0001) se siguen aceptando. */
+  /** Prefijo base de un componente ajustado al largo de prefijo (L - 1) de una etapa */
+  function basePrefixFor(base, pLen) {
+    const t = String(base || '').trim().toUpperCase().replace(/[^A-Z]/g, '') || 'A';
+    if (pLen <= 1) return t[0];
+    const rest = t.slice(1, pLen).padEnd(pLen - 1, 'A');
+    return fixPrefix(t[0] + rest);
+  }
   const OPL = { 'Validación': 'V', 'Secuencia': 'S', 'Devolución': 'R' };
   const opId = (op, id) => (OPL[op] || '') + id;
-  const NEW_RE = /^[VSR]?[A-Z]{3}\d{4}$/; // cuentan para el consecutivo: formato con letra de operación y el de 3 letras + 4 números
+  const ANY_ID_RE = /^[VSR]?[A-Z]{2,4}\d{3,4}$/;
+  const NEW_RE = ANY_ID_RE; // cuentan para detección de duplicados e historial
   /** Devolución usaba R + letra del componente + A (RAA, RBA…): esa serie pasa a la del prefijo del componente (AAA, BAA…) */
   function oldToBase(op, p, cp) {
-    if (op !== 'Devolución' || !cp || !cp.pd || !cp.p || cp.p[0] === 'R' || p[0] !== 'R') return p;
+    if (op !== 'Devolución' || !cp || !cp.pd || !cp.p || cp.p[0] === 'R' || p[0] !== 'R' || p.length !== 3) return p;
     let off = pIdx(p) - pIdx(cp.pd), q = cp.p; if (off < 0) return cp.p;
     while (off-- > 0) q = nextPrefix26(q); // conversión de la serie anterior: se conserva tal cual era
     return q;
   }
-  /** Base (3 letras) y número de un ID registrado, con o sin la letra de la operación */
+  /** Base, número, dígitos y etapa (L+D) de un ID registrado, con o sin la letra de la operación */
   function baseOfId(op, id, cp) {
-    const s = String(id || ''); let m = /^([VSR])([A-Z]{3})(\d{4})$/.exec(s);
-    if (m && m[1] === OPL[op]) return { p: m[2], n: +m[3] };
-    m = /^([A-Z]{3})(\d{4})$/.exec(s); if (!m) return null;
-    return { p: oldToBase(op, m[1], cp), n: +m[2] };
+    const s = String(id || '').trim().toUpperCase();
+    let m = /^([VSR])([A-Z]{2,3})(\d{3,4})$/.exec(s);
+    if (m && m[1] === OPL[op]) return { p: m[2], n: +m[3], d: m[3].length, stageKey: `${m[2].length + 1}+${m[3].length}` };
+    m = /^([A-Z]{3})(\d{4})$/.exec(s);
+    if (m) return { p: oldToBase(op, m[1], cp), n: +m[2], d: 4, stageKey: '4+4' };
+    return null;
   }
   /** Avance de versiones anteriores (las 26 letras), solo para convertir series viejas */
   function nextPrefix26(p) {
@@ -88,11 +101,17 @@
   const NOLET = 'IOQ';
   const badTail = (p) => /[IOQ]/.test(String(p || '').slice(1));
   const nextLetter = (ch) => { do ch = String.fromCharCode(ch.charCodeAt(0) + 1); while (NOLET.includes(ch)); return ch; };
-  /** Siguiente prefijo: AAH → AAJ, AAN → AAP, AAP → AAR, AAZ → ABA. La 1.ª letra (inicial) no cambia */
-  function nextPrefix(p) {
+  /** Siguiente prefijo dentro del mismo largo (null si llegó al tope de la etapa, ej. AZ o AZZ) */
+  function nextPrefixOpt(p) {
     const c = fixPrefix(p).split(''); let i = c.length - 1;
     while (i >= 1) { const n = nextLetter(c[i]); if (n <= 'Z') { c[i] = n; return c.join(''); } c[i] = 'A'; i--; }
-    throw new Error(`Se terminaron las series de etiquetas con la inicial ${c[0]} (llegó a ${p}9999). Asigna otra inicial al componente en Configuración › Etiquetas.`);
+    return null;
+  }
+  /** Siguiente prefijo: AAH → AAJ, AAN → AAP, AAP → AAR, AAZ → ABA. La 1.ª letra (inicial) no cambia */
+  function nextPrefix(p) {
+    const nxt = nextPrefixOpt(p);
+    if (nxt) return nxt;
+    throw new Error(`Se terminaron las series de etiquetas con la inicial ${String(p)[0]} (llegó a ${p}). Asigna otra inicial al componente en Configuración › Etiquetas.`);
   }
   /** Prefijo con I, O o Q después de la inicial → el siguiente válido: AAI → AAJ, AOZ → APA */
   function fixPrefix(p) {
@@ -100,18 +119,45 @@
     for (let i = 1; i < c.length; i++) if (NOLET.includes(c[i])) { c[i] = nextLetter(c[i]); for (let j = i + 1; j < c.length; j++) c[j] = 'A'; break; }
     return c.join('');
   }
-  function allocate(prefix, last, qty) {
-    if (!validPrefix(prefix)) throw new Error('Prefijo inválido: ' + prefix);
+  /** Reserva qty IDs secuenciales. Acepta (curObj, qty, opts) o la firma legacy (prefix, last, qty, opts).
+      Al agotarse una etapa avanza automáticamente 3+3 → 3+4 → 4+4 sin repetir folios históricos. */
+  function allocate(prefixOrCur, lastOrQty, qtyMaybe, optsMaybe) {
+    let cur, qty, opts;
+    if (prefixOrCur && typeof prefixOrCur === 'object') {
+      cur = prefixOrCur; qty = lastOrQty; opts = qtyMaybe || {};
+    } else {
+      const p0 = String(prefixOrCur || ''), d0 = (optsMaybe && optsMaybe.d) || 4;
+      const st0 = { L: p0.length + 1, D: d0, pLen: p0.length, maxN: Math.pow(10, d0) - 1, key: `${p0.length + 1}+${d0}` };
+      cur = { p: p0, n: lastOrQty, d: d0, stageIdx: 0, stages: [st0], base: p0, op: (optsMaybe && optsMaybe.op) || '', used: (optsMaybe && optsMaybe.used) || null };
+      qty = qtyMaybe; opts = optsMaybe || {};
+    }
+    if (!validPrefix(cur.p)) throw new Error('Prefijo inválido: ' + cur.p);
     if (!Number.isInteger(qty) || qty < 1) throw new Error('La cantidad debe ser un entero mayor a 0');
-    let p = prefix, n = last;
-    if (badTail(p)) { p = fixPrefix(p); n = 0; } // un consecutivo que ya estaba en I, O o Q salta a la siguiente serie válida
+    const stages = cur.stages && cur.stages.length ? cur.stages : [{ L: cur.p.length + 1, D: cur.d || 4, pLen: cur.p.length, maxN: Math.pow(10, cur.d || 4) - 1, key: `${cur.p.length + 1}+${cur.d || 4}` }];
+    const base = cur.base || cur.p, op = opts.op || cur.op || '', used = opts.used || cur.used || null;
+    let si = Math.max(0, Math.min(stages.length - 1, cur.stageIdx || 0));
+    const startSi = si;
+    let st = stages[si], p = cur.p, n = +cur.n || 0;
+    if (badTail(p)) { p = fixPrefix(p); n = 0; }
     const ids = [];
-    for (let i = 0; i < qty; i++) { if (n >= MAXP) { p = nextPrefix(p); n = 0; } n++; ids.push(formatId(p, n)); }
-    return { ids, prefix: p, last: n };
+    while (ids.length < qty) {
+      if (n >= st.maxN) {
+        const np = nextPrefixOpt(p);
+        if (np) { p = np; n = 0; }
+        else if (si + 1 < stages.length) { si++; st = stages[si]; p = basePrefixFor(base, st.pLen); n = 0; }
+        else throw new Error(`Se terminaron todas las series de etiquetas con la inicial ${base[0]} (límite ${st.key}). Asigna otra inicial al componente en Configuración › Etiquetas.`);
+      }
+      n++;
+      const rawId = formatId(p, n, st.D);
+      const fullId = op ? opId(op, rawId) : rawId;
+      if (used && (used.has(fullId) || used.has(rawId))) continue;
+      ids.push(rawId);
+    }
+    return { ids, prefix: p, last: n, digits: st.D, stageIdx: si, stageKey: st.key, stageChanged: si !== startSi };
   }
   const pIdx = (p) => [...p].reduce((a, ch) => a * 26 + (ch.charCodeAt(0) - 64), 0); // AA=27 … ZZ=702, AAA=703
-  const ord = (p, n) => pIdx(p) * 10000 + n;
-  const parseId = (id) => { const m = /^([A-Z]{1,4})(\d{3,})$/.exec(String(id || '')); return m ? { p: m[1], n: +m[2] } : null; };
+  const ord = (p, n, d = 4) => pIdx(p) * Math.pow(10, d) + n;
+  const parseId = (id) => { const m = /^([A-Z]{1,4})(\d{3,4})$/.exec(String(id || '')); return m ? { p: m[1], n: +m[2], d: m[2].length } : null; };
   const lineaKey = (op, linea) => (op === 'Secuencia' ? String(linea) : '');
   const ckey = (op, comp, linea) => `${op}|${comp}|${lineaKey(op, linea)}`;
 
@@ -132,11 +178,14 @@
   /* ---------- Texto separado por tabulador ---------- */
   const clean = (v) => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim();
   const toLine = (a) => a.map(clean).join('\t');
-  function parse(text) {
-    const L = String(text || '').replace(/^﻿/, '').split(/\r?\n/).filter((s) => s.trim() !== '');
+  function parse(text, fallbackHead) {
+    const L = String(text || '').replace(/^[\uFEFF\u0000]+/, '').split(/\r?\n/).filter((s) => s.trim() !== '');
     if (!L.length) return [];
-    const h = L[0].split('\t');
-    return L.slice(1).map((s) => { const c = s.split('\t'), o = {}; h.forEach((k, i) => (o[k] = c[i] == null ? '' : c[i])); return o; });
+    const h0 = L[0].split('\t').map((s) => s.trim());
+    const looksHeader = !fallbackHead || h0.some((k) => k === 'Operacion' || k === 'Fecha' || k === 'Prefijo');
+    const h = looksHeader ? h0 : fallbackHead;
+    const start = looksHeader ? 1 : 0;
+    return L.slice(start).map((s) => { const c = s.split('\t'), o = {}; h.forEach((k, i) => (o[k] = c[i] == null ? '' : c[i])); return o; });
   }
   const pad = (n) => String(n).padStart(2, '0');
   const today = (d = new Date()) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
@@ -163,6 +212,13 @@
   }
   async function append(d, name, head, lines) {
     if (!lines.length) return;
+    if (G.QorvexEngine && G.QorvexEngine.fsAppend && d && d._nativePath) {
+      const sep = d._nativePath.endsWith('\\') ? '' : '\\';
+      const filePath = `${d._nativePath}${sep}${name}`;
+      const res = await G.QorvexEngine.fsAppend(filePath, toLine(head), lines.map(toLine).join('\r\n'));
+      if (!res || !res.ok) throw new Error((res && res.error) || `No se pudo escribir en ${name}`);
+      return;
+    }
     const fh = await d.getFileHandle(name, { create: true }), size = (await fh.getFile()).size;
     const w = await fh.createWritable({ keepExistingData: true });
     try { await w.seek(size); await w.write((size ? '' : '﻿' + toLine(head) + '\r\n') + lines.map(toLine).join('\r\n') + '\r\n'); await w.close(); }
@@ -196,7 +252,7 @@
     const rows = [];
     for await (const [name, h] of d.entries()) {
       if (h.kind !== 'file' || !RE.test(name)) continue;
-      parse(await (await h.getFile()).text()).forEach((r) => { r._file = name; rows.push(r); });
+      parse(await (await h.getFile()).text(), HEAD).forEach((r) => { r._file = name; rows.push(r); });
     }
     rows.sort((a, b) => (+a.Registrado || 0) - (+b.Registrado || 0));
     return rows;
@@ -231,25 +287,51 @@
       w.insertAdjacentHTML('afterbegin', `<div class="${ctx.ui.panel} qxl-dup" style="border:1px solid #F59E0B"><b>⚠ ${D.length} folio(s) de etiqueta repetido(s)</b> — dos equipos reservaron al mismo tiempo. Mismo formato de folio; solo hay que reemplazar las etiquetas repetidas.<ul style="margin:6px 0 0 18px;line-height:1.5">${items}</ul>${D.length > 30 ? `<div class="qxl-muted">… y ${D.length - 30} más (ver Historial).</div>` : ''}</div>`);
     } catch (e) { console.warn('etiquetas repetidas', e); }
   }
-  async function readCons(d) { return parse(await readText(d, CONS)); }
+  async function readCons(d) { return parse(await readText(d, CONS), CHEAD); }
   function regMax(rows, C) {
     const M = {};
     rows.forEach((r) => {
       if (r.Operacion === 'Línea') return;
-      if (!NEW_RE.test(String(r.ID || ''))) return; // IDs del formato anterior (AA001) no cuentan
-      const cp = C && C.comps ? C.comps.find((c) => c.n === r.Componente) : null;
-      const id = baseOfId(r.Operacion, r.ID, cp); if (!id) return;
+      const raw = String(r.ID || '').trim().toUpperCase();
+      if (!raw || raw === '—') return;
       const k = ckey(r.Operacion, r.Componente, r.Linea);
-      if (!M[k] || ord(id.p, id.n) > ord(M[k].p, M[k].n)) M[k] = id;
+      if (!M[k]) M[k] = { byStage: {}, used: new Set() };
+      M[k].used.add(raw);
+      if (!ANY_ID_RE.test(raw)) return;
+      const cp = C && C.comps ? C.comps.find((c) => c.n === r.Componente) : null;
+      const id = baseOfId(r.Operacion, raw, cp); if (!id) return;
+      M[k].used.add(opId(r.Operacion, formatId(id.p, id.n, id.d)));
+      const prev = M[k].byStage[id.stageKey];
+      if (!prev || ord(id.p, id.n, id.d) > ord(prev.p, prev.n, prev.d)) M[k].byStage[id.stageKey] = id;
     });
     return M;
   }
-  /** Contador vigente de una clave: el mayor entre el archivo de consecutivos y lo registrado */
+  /** Contador vigente de una clave: inicia en 3+3, avanza 3+3 → 3+4 → 4+4 al agotarse cada etapa
+      y conserva el conjunto `used` para nunca repetir un folio existente en el historial. */
   function counterOf(cons, rmax, op, comp, linea, base, C) {
-    const k = ckey(op, comp, linea), c = cons.find((r) => ckey(r.Operacion, r.Componente, r.Linea) === k), cp = C && C.comps ? C.comps.find((x) => x.n === comp) : null;
-    let cur = c && /^[A-Z]{3}$/.test(c.Prefijo) && +c.Ultimo <= MAXP ? { p: oldToBase(op, c.Prefijo, cp), n: +c.Ultimo || 0 } : { p: base, n: 0 }; // consecutivo anterior (AA, 999) → serie nueva
-    const r = rmax[k]; if (r && ord(r.p, r.n) > ord(cur.p, cur.n)) cur = { p: r.p, n: r.n };
-    return cur;
+    const k = ckey(op, comp, linea), c = cons.find((r) => ckey(r.Operacion, r.Componente, r.Linea) === k);
+    const cp = C && C.comps ? C.comps.find((x) => x.n === comp) : null;
+    const rm = (rmax && rmax[k]) || { byStage: {}, used: new Set() };
+    let si = 0;
+    if (c && c.Formato) {
+      const idx = STAGES.findIndex((s) => s.key === String(c.Formato).trim());
+      if (idx >= 0) si = idx;
+    }
+    while (si < STAGES.length) {
+      const st = STAGES[si];
+      let cur = { p: basePrefixFor(base, st.pLen), n: 0 };
+      const cFmt = c ? String(c.Formato || '').trim() : '';
+      const cPre = c ? String(c.Prefijo || '').trim().toUpperCase() : '';
+      const cMatches = c && (cFmt === st.key || (!cFmt && st.key === '4+4')) && /^[A-Z]{2,4}$/.test(cPre) && cPre.length === st.pLen && (+c.Ultimo || 0) <= st.maxN;
+      if (cMatches) cur = { p: oldToBase(op, cPre, cp), n: +c.Ultimo || 0 };
+      const r = rm.byStage && rm.byStage[st.key];
+      if (r && ord(r.p, r.n, st.D) > ord(cur.p, cur.n, st.D)) cur = { p: r.p, n: r.n };
+      const exhausted = cur.n >= st.maxN && !nextPrefixOpt(cur.p);
+      if (exhausted && si + 1 < STAGES.length) { si++; continue; }
+      return { p: cur.p, n: cur.n, d: st.D, stageIdx: si, stageKey: st.key, stages: STAGES, base, op, used: rm.used };
+    }
+    const lastSt = STAGES[STAGES.length - 1];
+    return { p: basePrefixFor(base, lastSt.pLen), n: 0, d: lastSt.D, stageIdx: STAGES.length - 1, stageKey: lastSt.key, stages: STAGES, base, op, used: rm.used };
   }
   const regName = (dev) => `Etiquetas_${dev}_${monthTag()}.txt`;
   const row = (ctx, o) => { const u = ctx.user() || {}, now = new Date(); return [o.fecha || today(now), o.hora || nowHM(now), ctx.dev(), u.emp || '', u.name || '', o.op, o.comp, o.linea || '', o.id, o.pos, o.lote, o.estado, printer(), Date.now(), o.motivo || '']; };
@@ -263,14 +345,14 @@
     return withLock(ctx, async (d) => {
       const cons = await readCons(d), all = await loadAll(d);
       const cur = counterOf(cons, regMax(all, C), op, comp, linea, basePre, C);
-      const al = allocate(cur.p, cur.n, qty), now = new Date(), fecha = today(now), hora = nowHM(now), lote = `${ctx.dev()}-${Date.now()}`;
-      al.ids = al.ids.map((id) => opId(op, id)); // V 14.9: letra de la operación al inicio (VAAA0006)
+      const al = allocate(cur, qty), now = new Date(), fecha = today(now), hora = nowHM(now), lote = `${ctx.dev()}-${Date.now()}`;
+      al.ids = al.ids.map((id) => opId(op, id)); // letra de la operación al inicio (VAA001 → VAA0001 → VAAA0001)
       // 1) registro primero: aunque falle lo demás, esos IDs ya no se reutilizan
       await append(d, regName(ctx.dev()), HEAD, al.ids.map((id, i) => row(ctx, { fecha, hora, op, comp, linea: op === 'Secuencia' ? linea : '', id, pos: `${i + 1}/${qty}`, lote, estado: 'Reservado' })));
-      // 2) consecutivo
+      // 2) consecutivo (conservando Formato de las demás filas)
       const k = ckey(op, comp, linea), out = cons.filter((r) => ckey(r.Operacion, r.Componente, r.Linea) !== k);
-      out.push({ Operacion: op, Componente: comp, Linea: lineaKey(op, linea), Prefijo: al.prefix, Ultimo: al.last, Actualizado: new Date().toISOString(), Equipo: ctx.dev() });
-      await writeWhole(d, CONS, '﻿' + [CHEAD, ...out.map((r) => CHEAD.map((h) => r[h]))].map(toLine).join('\r\n') + '\r\n');
+      out.push({ Operacion: op, Componente: comp, Linea: lineaKey(op, linea), Prefijo: al.prefix, Ultimo: al.last, Actualizado: new Date().toISOString(), Equipo: ctx.dev(), Formato: al.stageKey });
+      await writeWhole(d, CONS, '﻿' + [CHEAD, ...out.map((r) => CHEAD.map((h) => r[h] == null ? '' : r[h]))].map(toLine).join('\r\n') + '\r\n');
       return { op, comp, linea: op === 'Secuencia' ? linea : '', ids: al.ids, qty, fecha, hora, lote };
     });
   }
@@ -303,20 +385,41 @@
   const denyTxt = (k) => (G.QXperm ? G.QXperm.deny(k) : "Sin permiso.");
 
   /* ---------- Etiqueta (HTML) ---------- */
+  /** Formato visual adaptativo del ID grande (6, 7 y 8+ caracteres). El código de barras siempre va continuo. */
+  function displayIdMeta(id) {
+    const raw = String(id || '').trim();
+    const len = raw.length;
+    const m = /^([A-Z]+)(\d+)$/.exec(raw);
+    const sep = len <= 6 ? ' ' : len === 7 ? '\u2009' : len === 8 ? '\u200A' : '';
+    const text = m ? (m[1] + sep + m[2]) : raw;
+    if (len <= 6) return { text, fs: 490, ls: 14, tl: 920, y: 374 };
+    if (len === 7) return { text, fs: 482, ls: 6, tl: 956, y: 374 };
+    if (len === 8) return { text, fs: 472, ls: 2, tl: 980, y: 372 };
+    return { text, fs: 452, ls: 0, tl: 988, y: 368 };
+  }
+  function svgIdHTML(id) {
+    const m = displayIdMeta(id);
+    return `<svg class="qxl-nid" viewBox="0 0 1000 400" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><text x="500" y="${m.y}" text-anchor="middle" textLength="${m.tl}" lengthAdjust="spacingAndGlyphs" font-size="${m.fs}" letter-spacing="${m.ls}" font-family="'Arial Narrow','Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-weight="700" fill="#000">${esc(m.text)}</text></svg>`;
+  }
   function labelHTML(d, logo) {
-    if (d.op === 'Línea') return `<div class="qxl-lab"><div class="qxl-g qxl-lg">
-      <div class="qxl-head"><b>${esc(d.comp.toUpperCase())}</b></div>
-      <div class="qxl-big">L-${esc(d.linea)}</div>
-      <div class="qxl-foot qxl-fc"><div class="qxl-date"><span>FECHA Y HORA</span><b>${esc(d.fecha)} ${esc(d.hora)}</b></div></div></div></div>`;
+    if (d.op === 'Línea') {
+      const linTxt = `L-${d.linea}`;
+      const linFs = Math.min(32, 148 / Math.max(3, linTxt.length)).toFixed(2);
+      return `<div class="qxl-lab"><div class="qxl-g qxl-lg">
+        <div class="qxl-head"><b>${esc(d.comp.toUpperCase())}</b></div>
+        <div class="qxl-big" style="font-size:${linFs}cqw">${esc(linTxt)}</div></div></div>`;
+    }
     let bc = ''; try { bc = barcodeSVG(d.id); } catch (e) { bc = ''; }
-    // V 14.9: diseño limpio sin cuadrícula. Q + operación + línea arriba · ID grande y angosto · componente, consecutivo, fecha y código abajo
+    // V 14.9: diseño limpio sin cuadrícula. Q + operación + línea arriba · ID adaptativo · componente, consecutivo, fecha y código abajo
     const fe = String(d.fecha || '').replace(/^(\d{2})\/(\d{2})\/\d{2}(\d{2})$/, '$1-$2-$3');
     const compFs = Math.min(9, 50 / Math.max(1, String(d.comp).length)).toFixed(2);
+    const consTxt = `${d.pos} / ${d.total}`;
+    const consFs = Math.min(7, 39 / Math.max(5, consTxt.length)).toFixed(2);
     const lin = d.op === 'Secuencia' && d.linea ? 'L' + d.linea : '';
     return `<div class="qxl-lab qxl-n">
-      <div class="qxl-nt">${logo ? `<img src="${QLOGO}" alt="QORVEX"><i class="qxl-c">©</i>` : ''}<b class="qxl-nop">${esc(d.op.toUpperCase())}</b>${lin ? `<b class="qxl-nl">${esc(lin)}</b>` : (logo ? `<img class="qxl-ng" src="${GEAR}" alt=""><i class="qxl-c">©</i>` : "")}</div>
-      <svg class="qxl-nid" viewBox="0 0 1000 400" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><text x="500" y="394" text-anchor="middle" textLength="990" lengthAdjust="spacingAndGlyphs" font-size="540" font-family="'Arial Narrow','Roboto Condensed','Helvetica Neue',Arial,sans-serif" font-weight="400" fill="#000" stroke="#000" stroke-width="5" stroke-linejoin="round">${esc(d.id)}</text></svg>
-      <div class="qxl-nb"><b class="qxl-nc" style="font-size:${compFs}cqw">${esc(d.comp.toUpperCase())}</b><div class="qxl-ncons"><span>Cons.</span><b>${d.pos} / ${d.total}</b></div><div class="qxl-nf"><b>${esc(fe)} ${esc(d.hora)}</b>${bc}</div></div></div>`;
+      <div class="qxl-nt">${logo ? `<img src="${QLOGO}" alt="QORVEX"><i class="qxl-c">©</i>` : ''}<b class="qxl-nop">${esc(d.op.toUpperCase())}</b>${lin ? `<b class="qxl-nl">${esc(lin)}</b>` : ''}</div>
+      ${svgIdHTML(d.id)}
+      <div class="qxl-nb"><b class="qxl-nc" style="font-size:${compFs}cqw">${esc(d.comp.toUpperCase())}</b><div class="qxl-ncons"><span>Cons.</span><b style="font-size:${consFs}cqw">${esc(consTxt)}</b></div><div class="qxl-nf"><b>${esc(fe)} ${esc(d.hora)}</b>${bc}</div></div></div>`;
   }
   const listOf = (b) => b.ids.map((id, i) => ({ op: b.op, comp: b.comp, linea: b.linea, id, pos: i + 1, total: b.qty, fecha: b.fecha, hora: b.hora }));
 
@@ -334,6 +437,14 @@
 .qxl-range{;grid-column:1/-1;padding:10px 12px;border:1px solid var(--line,rgba(128,128,128,.35));border-radius:8px;font-weight:700}
 .qxl-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center;grid-column:1/-1}
 .qxl-err{color:#e5484d;font-weight:600;min-height:18px;grid-column:1/-1;margin:0}
+.qxl-retry{margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid #F59E0B;background:rgba(245,158,11,.12);font-size:13.5px;line-height:1.45}
+.qxl-ov{position:fixed;inset:0;z-index:99999;background:rgba(4,10,24,.72);display:grid;place-items:center;padding:16px}
+.qxl-md{width:100%;max-width:520px;border-radius:14px;background:var(--panel,#0D1B33);color:var(--text,#EAF2FF);border:1px solid var(--line,rgba(148,163,184,.35));padding:20px;box-shadow:0 20px 55px rgba(0,0,0,.45)}
+.qxl-md h3{margin:0 0 8px;font-size:18px}.qxl-md p{margin:0 0 12px;font-size:13.5px;line-height:1.45}
+.qxl-md-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.qxl-md-grid label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.qxl-md-info{padding:9px 11px;border-radius:8px;border:1px solid var(--line,rgba(148,163,184,.35));font-size:13px;font-weight:700;margin:8px 0}
+.qxl-md-act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
 .qxl-prev{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .qxl-tw{overflow-x:auto}
 .qxl-tbl{width:100%;border-collapse:collapse;font-size:13px}
@@ -357,23 +468,22 @@
 .qxl-fc{justify-content:center!important}
 .qxl-date b{display:block;font-size:3.5cqw;white-space:nowrap}
 .qxl-bc{width:36cqw;height:9.5cqw;flex:none}
-.qxl-lg{grid-template-columns:1fr;grid-template-rows:20fr 62fr 18fr}
+.qxl-lg{grid-template-columns:1fr;grid-template-rows:19fr 81fr}
 .qxl-head{flex-direction:row!important;padding:0 14px}.qxl-head b{font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:6.6cqw}
-.qxl-big{font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:21cqw;letter-spacing:.02em}
+.qxl-big{font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:29.5cqw;letter-spacing:.01em;line-height:1;white-space:nowrap;padding:0 2cqw}
 .qxl-lab.qxl-n{background:#fff;border:.35cqw solid #000;padding:1.6cqw 3cqw 1.4cqw;display:grid;grid-template-rows:15fr 60fr 25fr;row-gap:1.4cqw;min-height:0}
 .qxl-n>*{min-height:0;min-width:0}
 .qxl-nt{display:flex;align-items:center;gap:3cqw}
 .qxl-nt img{height:10.5cqw;width:auto;clip-path:inset(0 8% 0 0)}
 .qxl-nop{font-weight:700;font-size:8cqw;letter-spacing:.01em;white-space:nowrap}
 .qxl-nl{margin-left:auto;font-weight:700;font-size:7cqw;white-space:nowrap}
-.qxl-nt img.qxl-ng{margin-left:auto;height:10cqw;width:auto;clip-path:none}
 .qxl-c{font-style:normal;font-weight:700;font-size:3.2cqw;line-height:1;align-self:flex-start;margin-left:-2.6cqw}
 .qxl-nid{display:block;width:100%;height:100%}
-.qxl-nb{display:grid;grid-template-columns:38% 24% 1fr;align-items:end}
+.qxl-nb{display:grid;grid-template-columns:36% 28% 1fr;align-items:end;column-gap:1cqw}
 .qxl-nc{font-weight:700;white-space:nowrap;line-height:1;padding-bottom:.6cqw}
-.qxl-ncons{display:flex;flex-direction:column;align-items:center;line-height:1.05}
+.qxl-ncons{display:flex;flex-direction:column;align-items:center;line-height:1.05;min-width:0}
 .qxl-ncons span{font-weight:700;font-size:3.6cqw;letter-spacing:0}
-.qxl-ncons b{font-size:7cqw;font-weight:700}
+.qxl-ncons b{font-size:7cqw;font-weight:700;white-space:nowrap;line-height:1}
 .qxl-nf{display:flex;flex-direction:column;align-items:center;justify-self:end;gap:.4cqw}
 .qxl-nf b{font-size:3.4cqw;font-weight:700;white-space:nowrap}
 .qxl-nf .qxl-bc{width:33cqw;height:8.5cqw}
@@ -423,7 +533,115 @@
   /* =====================================================================
      Pantalla
      ===================================================================== */
-  const V = { view: 'gen', batch: null, q: '', busy: false };
+  const V = { view: 'gen', histMode: 'lote', batch: null, q: '', busy: false };
+
+  /** Agrupa filas plegadas (fold) por Lote para reimpresión masiva o por rango */
+  function groupBatches(folded) {
+    const map = new Map();
+    for (const r of folded) {
+      const key = String(r.Lote || '');
+      if (!key) continue;
+      let g = map.get(key);
+      if (!g) {
+        g = {
+          lote: key, fecha: r.Fecha, hora: r.Hora, equipo: r.Equipo,
+          usuario: r.Nombre || r['No. Empleado'] || '', op: r.Operacion,
+          comp: r.Componente, linea: r.Linea || '', items: [], ts: 0
+        };
+        map.set(key, g);
+      }
+      g.items.push(r);
+      const t = +(r.last && r.last.Registrado) || +r.Registrado || 0;
+      if (t > g.ts) g.ts = t;
+    }
+    const posNum = (p) => { const m = /^(\d+)/.exec(String(p || '')); return m ? +m[1] : 0; };
+    const out = [];
+    for (const g of map.values()) {
+      const active = g.items.filter((x) => x.Estado !== 'Anulado').sort((a, b) => posNum(a.Posicion) - posNum(b.Posicion) || String(a.ID).localeCompare(String(b.ID)));
+      const annulled = g.items.length - active.length;
+      const ref = active.length ? active : g.items;
+      let estado = 'Anulado';
+      if (active.length) {
+        if (active.some((x) => x.Estado === 'Enviado')) estado = 'Enviado';
+        else if (active.some((x) => x.Estado === 'Reservado')) estado = 'Reservado';
+        else estado = 'Impreso';
+      }
+      g.active = active;
+      g.annulled = annulled;
+      g.firstId = ref[0] ? ref[0].ID : '—';
+      g.lastId = ref[ref.length - 1] ? ref[ref.length - 1].ID : '—';
+      g.estado = estado;
+      g.reimp = active.reduce((m, x) => Math.max(m, x.reimp || 0), 0);
+      out.push(g);
+    }
+    out.sort((a, b) => b.ts - a.ts);
+    return out;
+  }
+
+  /** Selecciona el subconjunto 1-based [fromIdx..toIdx] de etiquetas activas de un lote */
+  function sliceBatch(batch, fromIdx, toIdx) {
+    if (!batch || !Array.isArray(batch.active) || !batch.active.length) return [];
+    const n = batch.active.length;
+    const f = Math.max(1, Math.min(n, parseInt(fromIdx, 10) || 1));
+    const t = Math.max(f, Math.min(n, parseInt(toIdx, 10) || n));
+    return batch.active.slice(f - 1, t);
+  }
+
+  /** Modal para elegir rango de reimpresión por lote (compatible con Manager y Mobile) */
+  function openBatchRangeModal(b) {
+    return new Promise((resolve) => {
+      const n = b.active.length;
+      const ov = document.createElement('div');
+      ov.className = 'qxl-ov';
+      ov.innerHTML = `<div class="qxl-md" role="dialog" aria-modal="true">
+        <h3>Reimprimir lote · ${esc(b.op)} (${esc(b.comp)})</h3>
+        <p>Lote <b>${esc(b.lote)}</b> · <span class="qxl-st ${esc(b.estado)}">${esc(b.estado)}</span><br>
+        <b>${n}</b> etiqueta(s) activa(s): <b>${esc(b.firstId)}</b>${n > 1 ? ` a <b>${esc(b.lastId)}</b>` : ''}${b.annulled ? ` · ${b.annulled} anulada(s) excluidas` : ''}</p>
+        <div class="qxl-md-grid">
+          <label>Desde etiqueta #<input class="input" id="qxlBmFrom" type="number" min="1" max="${n}" value="1"></label>
+          <label>Hasta etiqueta #<input class="input" id="qxlBmTo" type="number" min="1" max="${n}" value="${n}"></label>
+        </div>
+        <div class="qxl-md-info" id="qxlBmInfo"></div>
+        <p class="qxl-muted">${b.estado === 'Enviado' || b.estado === 'Reservado'
+          ? 'Al confirmar que salieron bien, las etiquetas seleccionadas pasarán a estado <b>Impreso</b> (conservan su ID original).'
+          : 'Conservan su ID original y quedarán registradas como <b>Reimpreso</b> al confirmar.'}</p>
+        <p class="qxl-err" id="qxlBmErr"></p>
+        <div class="qxl-md-act">
+          <button type="button" class="btn sm" id="qxlBmAll">Todo el lote (1–${n})</button>
+          <span style="flex:1"></span>
+          <button type="button" class="btn" id="qxlBmCancel">Cancelar</button>
+          <button type="button" class="btn primary" id="qxlBmOk">Imprimir lote</button>
+        </div>
+      </div>`;
+      document.body.appendChild(ov);
+      const $m = (s) => ov.querySelector(s);
+      const updInfo = () => {
+        const f = parseInt($m('#qxlBmFrom').value, 10), t = parseInt($m('#qxlBmTo').value, 10);
+        if (!Number.isInteger(f) || !Number.isInteger(t) || f < 1 || t > n || f > t) {
+          $m('#qxlBmErr').textContent = `Rango inválido (debe estar entre 1 y ${n}, con Desde ≤ Hasta).`;
+          $m('#qxlBmInfo').textContent = '—';
+          $m('#qxlBmOk').disabled = true;
+          return;
+        }
+        $m('#qxlBmErr').textContent = '';
+        $m('#qxlBmOk').disabled = false;
+        const cnt = t - f + 1;
+        const idA = b.active[f - 1].ID, idB = b.active[t - 1].ID;
+        $m('#qxlBmInfo').textContent = cnt === 1 ? `1 etiqueta: ${idA}` : `${cnt} etiquetas: ${idA} → ${idB}`;
+      };
+      const close = (val) => { document.removeEventListener('keydown', onKey); ov.remove(); resolve(val); };
+      const onKey = (e) => { if (e.key === 'Escape') close(null); };
+      document.addEventListener('keydown', onKey);
+      ov.onclick = (e) => { if (e.target === ov) close(null); };
+      $m('#qxlBmFrom').oninput = updInfo;
+      $m('#qxlBmTo').oninput = updInfo;
+      $m('#qxlBmAll').onclick = () => { $m('#qxlBmFrom').value = 1; $m('#qxlBmTo').value = n; updInfo(); };
+      $m('#qxlBmCancel').onclick = () => close(null);
+      $m('#qxlBmOk').onclick = () => close({ from: parseInt($m('#qxlBmFrom').value, 10), to: parseInt($m('#qxlBmTo').value, 10) });
+      updInfo();
+      $m('#qxlBmOk').focus();
+    });
+  }
   async function render(el, ctx) {
     ensureCSS();
     const C = norm(ctx.cfg()), P = ctx.ui.panel, H = ctx.ui.head, admin = ctx.isAdmin();
@@ -461,7 +679,8 @@
         <p class="qxl-err" id="qxlErr"></p>
       </div></div>
       <div class="${P}" id="qxlPrevP" hidden><div class="qxl-row"><h2 class="qxl-h">Vista previa</h2><span style="flex:1"></span>
-        <button class="btn" id="qxlCancel">Cancelar lote</button><button class="btn primary" id="qxlPrint">Imprimir</button></div>
+        <button class="btn" id="qxlCancel">Cancelar lote</button><button class="btn" id="qxlLeave" hidden>Dejar en Historial (Enviado)</button><button class="btn primary" id="qxlPrint">Imprimir</button></div>
+        <div class="qxl-retry" id="qxlRetry" hidden></div>
         <div class="qxl-prev" id="qxlPrev" style="margin-top:10px"></div><p class="qxl-muted" id="qxlMore"></p></div>`;
     const $ = (s) => body.querySelector(s);
     if (!comps.length) { $('#qxlErr').textContent = 'No hay componentes activos. El Administrador los configura en QORVEX › CONFIG › Etiquetas.'; $('#qxlGen').disabled = true; }
@@ -474,8 +693,8 @@
       if (!comp || !Number.isInteger(qty) || qty < 1 || qty > MAXQ) { R.textContent = `Cantidad inválida (1 a ${MAXQ}).`; return; }
       if ((op === 'Secuencia' || op === 'Línea') && !lin) { R.textContent = 'No hay líneas activas.'; return; }
       if (op === 'Línea') { R.textContent = `Se imprimirán ${qty} copia(s) de L-${lin} para ${comp}. Sin consecutivo ni código de barras.`; return; }
-      const cp = C.comps.find((c) => c.n === comp), cur = counterOf(cons, rmax, op, comp, lin, cp.p, C), al = allocate(cur.p, cur.n, qty);
-      R.textContent = `Se generará de ${opId(op, al.ids[0])} a ${opId(op, al.ids[al.ids.length - 1])} (${qty} etiquetas)${op === 'Secuencia' ? ' · línea ' + lin : ''}${al.prefix !== cur.p ? ' · incluye cambio de prefijo a ' + al.prefix : ''}. El rango final se confirma al reservar.`;
+      const cp = C.comps.find((c) => c.n === comp), cur = counterOf(cons, rmax, op, comp, lin, cp.p, C), al = allocate(cur, qty);
+      R.textContent = `Se generará de ${opId(op, al.ids[0])} a ${opId(op, al.ids[al.ids.length - 1])} (${qty} etiquetas)${op === 'Secuencia' ? ' · línea ' + lin : ''}${al.stageChanged ? ' · cambia a formato ' + al.stageKey : al.prefix !== cur.p ? ' · incluye cambio de prefijo a ' + opId(op, al.prefix) : ''}. El rango final se confirma al reservar.`;
     };
     ['#qxlOp', '#qxlComp', '#qxlLin'].forEach((s) => ($(s).onchange = upd)); $('#qxlQty').oninput = upd;
     (async () => { try { const d = await sub(ctx.dir()); cons = await readCons(d); rmax = regMax(await loadAll(d), C); } catch (e) { /* solo vista previa */ } upd(); })();
@@ -483,6 +702,13 @@
     const showPrev = () => {
       const b = V.batch; if (!b) { $('#qxlPrevP').hidden = true; return; }
       $('#qxlPrevP').hidden = false;
+      const retry = !!b._retry;
+      $('#qxlRetry').hidden = !retry;
+      if (retry) {
+        $('#qxlRetry').innerHTML = `<b>⚠ Impresión pendiente de confirmar:</b> las <b>${b.qty}</b> etiquetas (${esc(b.ids[0] || b.comp)}${b.qty > 1 && b.ids[b.qty - 1] ? ` → ${esc(b.ids[b.qty - 1])}` : ''}) siguen reservadas con estado <b>Enviado</b>. Pulsa <b>Reintentar impresión</b> para volver a enviarlas, o <b>Dejar en Historial (Enviado)</b> para recuperarlas después desde Historial › Por lote.`;
+      }
+      $('#qxlLeave').hidden = !retry;
+      $('#qxlPrint').textContent = retry ? 'Reintentar impresión' : 'Imprimir';
       $('#qxlPrev').innerHTML = listOf(b).slice(0, 6).map((d) => labelHTML(d, C.logo)).join('');
       $('#qxlMore').textContent = b.qty > 6 ? `Se muestran 6 de ${b.qty}. Se imprimirán todas.` : '';
     };
@@ -506,12 +732,24 @@
     };
     $('#qxlPrint').onclick = async () => {
       const b = V.batch; if (!b) return;
-      try { await mark(ctx, b, 'Enviado'); } catch (e) { return ctx.toast('No se pudo registrar el envío: ' + (e.message || e), 'err', 6000); }
+      if (!b._sent) {
+        try { await mark(ctx, b, 'Enviado'); b._sent = true; }
+        catch (e) { return ctx.toast('No se pudo registrar el envío: ' + (e.message || e), 'err', 6000); }
+      }
       await runPrint(listOf(b), C.logo, C.mg);
-      const ok = await ctx.confirm('¿Salieron bien?', `<p>¿Se imprimieron correctamente las <b>${b.qty}</b> etiquetas${printer() ? ` en <b>${esc(printer())}</b>` : ''}?</p><p class="qxl-muted">Si eliges «No», quedan como <b>Enviado</b> para revisión y puedes reimprimirlas desde Historial.</p>`, 'Sí, salieron bien');
-      try { if (ok) await mark(ctx, b, 'Impreso'); ctx.toast(ok ? 'Impresión confirmada' : 'Lote marcado como Enviado', ok ? 'ok' : 'warn'); }
+      const ok = await ctx.confirm('¿Salieron bien?', `<p>¿Se imprimieron correctamente las <b>${b.qty}</b> etiquetas${printer() ? ` en <b>${esc(printer())}</b>` : ''}?</p><p class="qxl-muted">Si presionaste ESC o eliges «No», el lote permanece en vista previa para reintentarlo al instante (o puedes dejarlo en <b>Historial › Por lote</b> como <b>Enviado</b>).</p>`, 'Sí, salieron bien');
+      if (!ok) {
+        b._retry = true;
+        showPrev();
+        return ctx.toast('Lote conservado en vista previa para reintentar impresión', 'warn', 5000);
+      }
+      try { await mark(ctx, b, 'Impreso'); ctx.toast('Impresión confirmada', 'ok'); }
       catch (e) { ctx.toast('No se pudo actualizar el estado: ' + (e.message || e), 'err', 6000); }
       V.batch = null; showPrev();
+    };
+    $('#qxlLeave').onclick = () => {
+      V.batch = null; showPrev();
+      ctx.toast('Lote guardado en Historial › Por lote (estado Enviado) para reimprimir', 'warn', 5000);
     };
     $('#qxlCancel').onclick = async () => {
       const b = V.batch; if (!b) return;
@@ -522,26 +760,97 @@
   }
 
   async function vHist(body, ctx, C, admin) {
-    // V 14.9: permisos por rol / por usuario (Reimprimir y Anular). Sin permiso el botón se ve con candado
+    // Permisos por rol / por usuario (Reimprimir y Anular). Sin permiso el botón se ve con candado
     const cRp = ctxCan(ctx, "a_reimp", true), cAn = ctxCan(ctx, "a_anular", admin);
-    const P = ctx.ui.panel;
-    body.innerHTML = `<div class="${P}"><div class="qxl-row"><h2 class="qxl-h">Historial</h2><span style="flex:1"></span>
-      <input class="input" id="qxlQ" style="max-width:300px" placeholder="Buscar ID, componente, línea, usuario o equipo" value="${esc(V.q)}"><button class="btn sm" id="qxlRe">Actualizar</button></div>
-      <div class="qxl-tw" style="margin-top:10px"><table class="qxl-tbl"><thead><tr><th>Fecha</th><th>Hora</th><th>Equipo</th><th>Usuario</th><th>Operación</th><th>Componente</th><th>Línea</th><th>ID</th><th>Posición</th><th>Estado</th><th>Reimpr.</th><th></th></tr></thead><tbody id="qxlTb"><tr><td colspan="12" class="qxl-muted">Cargando…</td></tr></tbody></table></div></div>`;
+    const P = ctx.ui.panel, mode = V.histMode === 'item' ? 'item' : 'lote';
+    body.innerHTML = `<div class="${P}"><div class="qxl-row"><h2 class="qxl-h">Historial</h2>
+      <div class="qxl-sub"><button class="btn sm ${mode === 'lote' ? 'on' : ''}" data-hm="lote">Por lote</button><button class="btn sm ${mode === 'item' ? 'on' : ''}" data-hm="item">Por etiqueta</button></div>
+      <span style="flex:1"></span>
+      <input class="input" id="qxlQ" style="max-width:300px" placeholder="Buscar lote, ID, componente, línea, usuario o equipo" value="${esc(V.q)}"><button class="btn sm" id="qxlRe">Actualizar</button></div>
+      <div class="qxl-tw" style="margin-top:10px"><table class="qxl-tbl"><thead id="qxlTh"></thead><tbody id="qxlTb"><tr><td colspan="12" class="qxl-muted">Cargando…</td></tr></tbody></table></div></div>`;
     const $ = (s) => body.querySelector(s);
-    let rows = [];
-    try { rows = fold(await loadAll(await sub(ctx.dir()))).reverse(); } catch (e) { $('#qxlTb').innerHTML = `<tr><td colspan="12">No se pudo leer: ${esc(e.message)}</td></tr>`; return; }
+    body.querySelectorAll('[data-hm]').forEach((b) => (b.onclick = () => { V.histMode = b.dataset.hm; vHist(body, ctx, C, admin); }));
+    let rows = [], batches = [];
+    const batchMap = new Map();
+    try {
+      const folded = fold(await loadAll(await sub(ctx.dir())));
+      rows = folded.slice().reverse();
+      batches = groupBatches(folded);
+      batches.forEach((b) => batchMap.set(b.lote, b));
+    } catch (e) { $('#qxlTb').innerHTML = `<tr><td colspan="12">No se pudo leer: ${esc(e.message)}</td></tr>`; return; }
+
     const draw = () => {
       const q = V.q.trim().toLowerCase();
-      const list = rows.filter((r) => !q || [r.ID, r.Componente, r.Linea, r.Nombre, r['No. Empleado'], r.Equipo, r.Estado].some((v) => String(v).toLowerCase().includes(q))).slice(0, 300);
-      $('#qxlTb').innerHTML = list.map((r) => `<tr><td>${esc(r.Fecha)}</td><td>${esc(r.Hora)}</td><td>${esc(r.Equipo)}</td><td>${esc(r.Nombre || r['No. Empleado'])}</td><td>${esc(r.Operacion)}</td><td>${esc(r.Componente)}</td><td>${esc(r.Linea || '—')}</td><td><b>${esc(r.ID)}</b></td><td>${esc(r.Posicion)}</td>
-        <td><span class="qxl-st ${esc(r.Estado)}" title="${esc(r.Motivo || '')}">${esc(r.Estado)}</span></td><td>${r.reimp || ''}</td>
-        <td>${r.Operacion === 'Línea' || r.Estado === 'Anulado' ? '' : `<button class="btn sm ${cRp ? "" : "qx-lock"}" data-rp="${esc(r.Lote)}|${esc(r.ID)}">Reimprimir</button> <button class="btn sm ${cAn ? "" : "qx-lock"}" data-an="${esc(r.Lote)}|${esc(r.ID)}">Anular</button>`}</td></tr>`).join('') || '<tr><td colspan="12" class="qxl-muted">Sin registros.</td></tr>';
+      if (mode === 'lote') {
+        $('#qxlTh').innerHTML = '<tr><th>Fecha</th><th>Hora</th><th>Equipo</th><th>Usuario</th><th>Operación</th><th>Componente</th><th>Línea</th><th>Rango de IDs</th><th>Cant.</th><th>Estado</th><th>Reimpr.</th><th></th></tr>';
+        const list = batches.filter((b) => !q || [b.lote, b.firstId, b.lastId, b.op, b.comp, b.linea, b.usuario, b.equipo, b.estado].some((v) => String(v).toLowerCase().includes(q)) || b.active.some((x) => String(x.ID).toLowerCase().includes(q))).slice(0, 200);
+        $('#qxlTb').innerHTML = list.map((b) => {
+          const cnt = b.active.length;
+          const rng = b.op === 'Línea' ? `${(b.items[0] && b.items[0].Posicion) || '—'}` : (cnt > 1 ? `${esc(b.firstId)} → ${esc(b.lastId)}` : esc(b.firstId));
+          const acts = b.op === 'Línea' || !cnt ? '' : `<button class="btn sm ${cRp ? "" : "qx-lock"}" data-rpb="${esc(b.lote)}">Reimprimir lote</button> <button class="btn sm ${cAn ? "" : "qx-lock"}" data-anb="${esc(b.lote)}">Anular lote</button>`;
+          return `<tr><td>${esc(b.fecha)}</td><td>${esc(b.hora)}</td><td>${esc(b.equipo)}</td><td>${esc(b.usuario)}</td><td>${esc(b.op)}</td><td>${esc(b.comp)}</td><td>${esc(b.linea || '—')}</td><td><b>${rng}</b></td><td>${b.op === 'Línea' ? '—' : cnt}${b.annulled ? ` <span class="qxl-muted">(${b.annulled} an.)</span>` : ''}</td>
+            <td><span class="qxl-st ${esc(b.estado)}">${esc(b.estado)}</span></td><td>${b.reimp || ''}</td><td>${acts}</td></tr>`;
+        }).join('') || '<tr><td colspan="12" class="qxl-muted">Sin lotes registrados.</td></tr>';
+        body.querySelectorAll('[data-rpb]').forEach((btn) => (btn.onclick = () => reprintBatch(btn.dataset.rpb)));
+        body.querySelectorAll('[data-anb]').forEach((btn) => (btn.onclick = () => annulBatch(btn.dataset.anb)));
+        return;
+      }
+      $('#qxlTh').innerHTML = '<tr><th>Fecha</th><th>Hora</th><th>Equipo</th><th>Usuario</th><th>Operación</th><th>Componente</th><th>Línea</th><th>ID</th><th>Posición</th><th>Estado</th><th>Reimpr.</th><th></th></tr>';
+      const list = rows.filter((r) => !q || [r.Lote, r.ID, r.Componente, r.Linea, r.Nombre, r['No. Empleado'], r.Equipo, r.Estado].some((v) => String(v).toLowerCase().includes(q))).slice(0, 300);
+      $('#qxlTb').innerHTML = list.map((r) => {
+        const b = batchMap.get(r.Lote);
+        const batchBtn = b && b.active.length > 1 && r.Operacion !== 'Línea' ? ` <button class="btn sm ${cRp ? "" : "qx-lock"}" data-rpb="${esc(r.Lote)}" title="Reimprimir lote completo o por rango">Lote</button>` : '';
+        return `<tr><td>${esc(r.Fecha)}</td><td>${esc(r.Hora)}</td><td>${esc(r.Equipo)}</td><td>${esc(r.Nombre || r['No. Empleado'])}</td><td>${esc(r.Operacion)}</td><td>${esc(r.Componente)}</td><td>${esc(r.Linea || '—')}</td><td><b>${esc(r.ID)}</b></td><td>${esc(r.Posicion)}</td>
+          <td><span class="qxl-st ${esc(r.Estado)}" title="${esc(r.Motivo || '')}">${esc(r.Estado)}</span></td><td>${r.reimp || ''}</td>
+          <td>${r.Operacion === 'Línea' || r.Estado === 'Anulado' ? '' : `<button class="btn sm ${cRp ? "" : "qx-lock"}" data-rp="${esc(r.Lote)}|${esc(r.ID)}">Reimprimir</button>${batchBtn} <button class="btn sm ${cAn ? "" : "qx-lock"}" data-an="${esc(r.Lote)}|${esc(r.ID)}">Anular</button>`}</td></tr>`;
+      }).join('') || '<tr><td colspan="12" class="qxl-muted">Sin registros.</td></tr>';
       body.querySelectorAll('[data-rp]').forEach((b) => (b.onclick = () => reprint(b.dataset.rp)));
+      body.querySelectorAll('[data-rpb]').forEach((b) => (b.onclick = () => reprintBatch(b.dataset.rpb)));
       body.querySelectorAll('[data-an]').forEach((b) => (b.onclick = () => annul(b.dataset.an)));
     };
     const find = (k) => rows.find((r) => `${r.Lote}|${r.ID}` === k);
     const one = (r, estado, motivo) => ({ op: r.Operacion, comp: r.Componente, linea: r.Linea, ids: [r.ID], qty: 1, lote: r.Lote, pos: r.Posicion, estado, motivo });
+    async function reprintBatch(loteKey) {
+      const b = batchMap.get(loteKey); if (!b || !b.active.length) return;
+      if (!ctxCan(ctx, "a_reimp", true)) return ctx.toast(denyTxt("a_reimp"), "warn");
+      const pick = await openBatchRangeModal(b);
+      if (!pick) return;
+      const picked = sliceBatch(b, pick.from, pick.to);
+      if (!picked.length) return;
+      const printList = picked.map((r) => {
+        const [pos, total] = String(r.Posicion).split('/').map(Number);
+        return { op: r.Operacion, comp: r.Componente, linea: r.Linea, id: r.ID, pos: pos || 1, total: total || picked.length, fecha: r.Fecha, hora: r.Hora };
+      });
+      await runPrint(printList, C.logo, C.mg);
+      const ok = await ctx.confirm('¿Salieron bien?', `<p>¿Se imprimieron correctamente las <b>${picked.length}</b> etiqueta(s) (<b>${esc(picked[0].ID)}</b>${picked.length > 1 ? ` → <b>${esc(picked[picked.length - 1].ID)}</b>` : ''})${printer() ? ` en <b>${esc(printer())}</b>` : ''}?</p><p class="qxl-muted">Si presionaste ESC o eliges «No», el lote conserva su estado para volver a intentarlo.</p>`, 'Sí, salieron bien');
+      try {
+        await perm(ctx.dir());
+        const d = await sub(ctx.dir());
+        const toAppend = [];
+        for (const r of picked) {
+          let nextEstado = null;
+          if (ok) nextEstado = (r.Estado === 'Enviado' || r.Estado === 'Reservado') ? 'Impreso' : 'Reimpreso';
+          else if (r.Estado === 'Reservado') nextEstado = 'Enviado';
+          if (nextEstado) toAppend.push(row(ctx, { op: r.Operacion, comp: r.Componente, linea: r.Linea, id: r.ID, pos: r.Posicion, lote: r.Lote, estado: nextEstado }));
+        }
+        if (toAppend.length) await append(d, regName(ctx.dev()), HEAD, toAppend);
+        ctx.toast(ok ? `${picked.length} etiqueta(s) confirmadas` : 'Lote pendiente: puedes reintentarlo cuando gustes', ok ? 'ok' : 'warn', 5000);
+      } catch (e) { return ctx.toast('No se pudo actualizar el historial: ' + (e.message || e), 'err', 6000); }
+      vHist(body, ctx, C, admin);
+    }
+    async function annulBatch(loteKey) {
+      if (!ctxCan(ctx, "a_anular", ctx.isAdmin())) return ctx.toast(denyTxt("a_anular"), "warn");
+      const b = batchMap.get(loteKey); if (!b || !b.active.length) return;
+      if (!(await ctx.confirm('Anular lote', `<p>¿Anular las <b>${b.active.length}</b> etiqueta(s) activa(s) del lote <b>${esc(b.lote)}</b> (${esc(b.firstId)}${b.active.length > 1 ? ` → ${esc(b.lastId)}` : ''})? Quedarán registradas y los IDs <b>no se reutilizan</b>.</p>`, 'Anular lote'))) return;
+      try {
+        await perm(ctx.dir());
+        const d = await sub(ctx.dir());
+        const lines = b.active.map((r) => row(ctx, { op: r.Operacion, comp: r.Componente, linea: r.Linea, id: r.ID, pos: r.Posicion, lote: r.Lote, estado: 'Anulado', motivo: 'Lote anulado por Administrador' }));
+        await append(d, regName(ctx.dev()), HEAD, lines);
+        ctx.toast(`${lines.length} etiqueta(s) anuladas`, 'ok');
+      } catch (e) { return ctx.toast('No se pudo anular el lote: ' + (e.message || e), 'err', 6000); }
+      vHist(body, ctx, C, admin);
+    }
     async function reprint(k) {
       const r = find(k); if (!r) return;
       if (!ctxCan(ctx, "a_reimp", true)) return ctx.toast(denyTxt("a_reimp"), "warn");
@@ -569,11 +878,11 @@
 
   async function vCons(body, ctx, C) {
     const P = ctx.ui.panel;
-    body.innerHTML = `<div class="${P}"><h2 class="qxl-h" style="margin-bottom:10px">Último ID por componente</h2><div class="qxl-tw"><table class="qxl-tbl"><thead><tr><th>Operación</th><th>Componente</th><th>Línea</th><th>Prefijo</th><th>Último ID</th><th>Próximo ID</th></tr></thead><tbody id="qxlCt"><tr><td colspan="6" class="qxl-muted">Cargando…</td></tr></tbody></table></div>
-      <p class="qxl-muted">Validación y Devolución llevan un consecutivo por componente; Secuencia, uno por componente y línea. Formato (V 14.9): letra de la operación (V Validación · S Secuencia · R Devolución) + prefijo de 3 letras del componente + 4 números (VAAA0001). Las etiquetas del formato anterior (AAA0005, RAA0001) se siguen aceptando. Al llegar a 9999 se pasa al siguiente prefijo (AAA → AAB); después de la inicial del componente se saltan la I, la O y la Q para que no se confundan con 1 y 0 (AAH → AAJ, AAN → AAP, AAP → AAR). Las etiquetas anteriores (AA001) siguen en el Historial y se pueden reimprimir.</p></div>`;
+    body.innerHTML = `<div class="${P}"><h2 class="qxl-h" style="margin-bottom:10px">Último ID por componente</h2><div class="qxl-tw"><table class="qxl-tbl"><thead><tr><th>Operación</th><th>Componente</th><th>Línea</th><th>Formato</th><th>Prefijo</th><th>Último ID</th><th>Próximo ID</th></tr></thead><tbody id="qxlCt"><tr><td colspan="7" class="qxl-muted">Cargando…</td></tr></tbody></table></div>
+      <p class="qxl-muted">Validación y Devolución llevan un consecutivo por componente; Secuencia, uno por componente y línea. Crecimiento progresivo: <b>3+3</b> (VAA001…VAZ999) → <b>3+4</b> (VAA0001…VAZ9999) → <b>4+4</b> (VAAA0001…VAZZ9999). Después de la inicial del componente se saltan I, O y Q para no confundirlas con 1 y 0 (VAH → VAJ, VAN → VAP, VAP → VAR). Los folios históricos anteriores nunca se repiten y siguen disponibles en el Historial para reimpresión.</p></div>`;
     let cons = [], rmax = {};
     try { const d = await sub(ctx.dir()); cons = await readCons(d); rmax = regMax(await loadAll(d), C); } catch (e) {}
-    const tr = (op, comp, lin, base) => { const cur = counterOf(cons, rmax, op, comp, lin, base, C); return `<tr><td>${op}</td><td>${esc(comp)}</td><td>${esc(lin || '—')}</td><td>${esc(opId(op, cur.p))}</td><td><b>${cur.n ? opId(op, formatId(cur.p, cur.n)) : '—'}</b></td><td>${opId(op, allocate(cur.p, cur.n, 1).ids[0])}</td></tr>`; };
+    const tr = (op, comp, lin, base) => { const cur = counterOf(cons, rmax, op, comp, lin, base, C); return `<tr><td>${op}</td><td>${esc(comp)}</td><td>${esc(lin || '—')}</td><td>${esc(cur.stageKey)}</td><td>${esc(opId(op, cur.p))}</td><td><b>${cur.n ? opId(op, formatId(cur.p, cur.n, cur.d)) : '—'}</b></td><td>${opId(op, allocate(cur, 1).ids[0])}</td></tr>`; };
     const seqKeys = new Set(); cons.filter((r) => r.Operacion === 'Secuencia').forEach((r) => seqKeys.add(`${r.Componente}|${r.Linea}`));
     Object.keys(rmax).filter((k) => k.startsWith('Secuencia|')).forEach((k) => { const [, c, l] = k.split('|'); seqKeys.add(`${c}|${l}`); });
     const base = (n) => (C.comps.find((c) => c.n === n) || {}).p || 'AAA';
@@ -581,6 +890,6 @@
   }
 
   /** Etiqueta de prueba con los márgenes indicados (Configuración de Manager) */
-  const printTest = (mg, logo) => { const n = new Date(); return runPrint([{ op: "Validación", comp: "Arnés", linea: "", id: "VAAA0000", pos: 1, total: 1, fecha: today(n), hora: nowHM(n) }], logo !== false, mg, true); };
-  G.QXLabels = { render, mgNorm, escalaEt, escalaHoja, MG_MAX, printTest, dups, norm, DEF, to3, fmt, reserve, reserveLinea, mark, fold, loadAll, regMax, counterOf, allocate, nextPrefix, fixPrefix, badTail, formatId, code128, barcodeSVG, labelHTML, parseId, ord, _T: T, _V: V, DIRN, CONS };
+  const printTest = (mg, logo) => { const n = new Date(); return runPrint([{ op: "Validación", comp: "Arnés", linea: "", id: "VAA000", pos: 1, total: 1, fecha: today(n), hora: nowHM(n) }], logo !== false, mg, true); };
+  G.QXLabels = { render, mgNorm, escalaEt, escalaHoja, MG_MAX, printTest, dups, norm, DEF, to3, fmt, reserve, reserveLinea, mark, fold, groupBatches, sliceBatch, loadAll, regMax, counterOf, allocate, nextPrefix, fixPrefix, badTail, formatId, code128, barcodeSVG, labelHTML, svgIdHTML, displayIdMeta, parseId, ord, STAGES, basePrefixFor, _T: T, _V: V, DIRN, CONS };
 })(typeof window !== 'undefined' ? window : globalThis);

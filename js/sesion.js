@@ -31,13 +31,15 @@
     loadAll();
     app().innerHTML = `<div class="lg-page" style="background-image:url('${WALL[wallN()]}')"><span class="lg-chmark qx-cm"><img src="img/logo-ch-blanco.svg" alt="CH Industrial Solutions"></span>
       <div class="lg-card">
-        <div class="lg-brand"><span class="qx-cm"><img src="${document.documentElement.dataset.theme === 'light' ? QM_L : QM_D}" alt="QORVEX" style="height:54px"></span><div class="lg-bt"><b>QORVEX MOBILE</b><small>Validación y Secuencia</small></div></div>
+        ${(() => { const p = (window.QX && QX.rootDir && (QX.rootDir._nativePath || QX.rootDir.name)) || ''; return p ? (window.QorvexNative && QorvexNative.renderBadge ? QorvexNative.renderBadge(p) : '') : ''; })()}
+        <div class="lg-brand"><span class="qx-cm"><img src="${document.documentElement.dataset.theme === 'light' ? QM_L : QM_D}" alt="QORVEX" style="height:54px"></span><div class="lg-bt"><b>QORVEX Mobile</b><small>Validación y Secuencia</small></div></div>
         <div class="lg-sw"><span class="lg-knob"></span><button type="button" class="on" data-p="0">Iniciar sesión</button><button type="button" data-p="1">Registrarse</button></div>
         <div class="lg-view"><div class="lg-track">
           <form class="lg-pane" id="fIn" autocomplete="off" novalidate>
             <h2>Bienvenido</h2><p class="muted">Ingresa tu número de empleado y contraseña.</p>
             <label>No. de empleado<input class="input" name="emp" value="${esc(prefill)}" autocomplete="username" placeholder="No. de empleado"></label>
             <label>Contraseña<input class="input" name="pw" type="password" autocomplete="current-password" placeholder="Contraseña"></label>
+            <div class="lg-note" id="capsIn" role="status" hidden>⚠ Bloq Mayús está activado</div>
             <div class="lg-err" id="eIn"></div>
             <button class="btn primary xl" type="submit">INGRESAR</button>
             <p class="muted small">¿Olvidaste tu contraseña? Pide a un Administrador que te asigne una nueva.</p>
@@ -59,6 +61,11 @@
     $$('.lg-sw button').forEach((b) => (b.onclick = () => go(+b.dataset.p)));
     $$('[data-legal]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); legalOpen(); }));
     [fi.emp, fu.emp].forEach((i) => i.addEventListener('input', () => { i.value = i.value.toUpperCase().replace(/\s/g, ''); }));
+    const capsEl = $('#capsIn');
+    if (capsEl) {
+      const chkCaps = (ev) => { if (ev.getModifierState) capsEl.hidden = !ev.getModifierState('CapsLock'); };
+      [fi.emp, fi.pw].forEach((el) => { el.addEventListener('keydown', chkCaps); el.addEventListener('keyup', chkCaps); el.addEventListener('mousedown', chkCaps); });
+    }
     fi.emp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fi.pw.focus(); } });
     (prefill ? fi.pw : fi.emp).focus();
     fi.onsubmit = async (e) => {
@@ -84,10 +91,10 @@
       const puesto = res.rol_programa === 'admin_master' ? 'admin' : res.rol_programa;
       let u = S.users.find((x) => x.emp === emp);
       if (!u) {
-        u = { emp: res.user.usuario, name: res.user.nombre, role: puesto === 'admin' ? 'admin' : 'verificador', pw: res.user.password_hash, pwAt: Date.now(), active: true, must: false, created: Date.now(), last: null, cfg: true, puesto };
+        u = { emp: res.user.usuario, name: res.user.nombre, role: puesto === 'admin' ? 'admin' : 'verificador', pw: res.user.password_hash, pwAt: Date.now(), active: true, must: false, created: Date.now(), last: null, cfg: true, puesto, central: true };
         S.users.push(u);
       } else {
-        u.name = res.user.nombre; u.role = puesto === 'admin' ? 'admin' : 'verificador'; u.puesto = puesto; u.pw = res.user.password_hash; u.active = true;
+        u.name = res.user.nombre; u.role = puesto === 'admin' ? 'admin' : 'verificador'; u.puesto = puesto; u.pw = res.user.password_hash; u.active = true; u.central = true;
       }
       save('users');
       if (window.QX && QX.dir) {
@@ -105,6 +112,7 @@
       if (window.QXses && !(await QXses.claim(u))) { err.textContent = 'Se conservó la sesión en el otro equipo.'; return; }
       const prevLast = u.last; u.last = Date.now(); save('users'); LOGIN_PREV = prevLast;
       ME = u; ssSet(SS.sess, { emp: u.emp });
+      if (window.QXSesion) await QXSesion.abrir(res.user); // V 14.9.24: sesión compartida con Manager y Surtido
       // V 14.7: respaldo diario del ecosistema (lo hace el primer programa que se abre en el día)
       try { if (window.QXRespaldo) QXRespaldo.alEntrar(rootDir, { programa: 'mobile', usuario: u.name || u.emp, master: isMaster() || (res.user && res.user.rol_global === 'admin_master') }); } catch (x) { console.warn('respaldo', x); }
       clearInterval(clockTimer);
@@ -135,11 +143,26 @@
     const box = $('#cfgUsers'); if (!box) return;
     // V 14.4: usuarios con el permiso «Usuarios»; fondo del inicio con «Resto de la configuración»
     const pU = qxCan('usuarios'), pC = qxCan('config');
+    // V 14.9.26: con la carpeta raíz QORVEX, «Usuarios y permisos» es la pantalla común de Manager, Mobile y Surtido
+    const pUx = pU || isMaster() || myPuesto() === 'admin';
+    if (window.QXUsuariosUI && window.QX && QX.rootDir && pUx) {
+      box.innerHTML = `<div class="panel"><div class="sec-head"><h2>Usuarios y permisos</h2><span class="muted">Pantalla común de Manager, Mobile y Supply · cuentas en OneDrive/QORVEX/usuarios</span></div><div id="qxUsrM"></div></div>
+        ${pC ? `<div class="panel"><div class="sec-head"><h2>Fondo del inicio de sesión</h2><span class="muted">Con marca CH · aplica a QORVEX y QORVEX MOBILE</span></div>
+        <div class="walls-m">${[1, 2].map((n) => `<button type="button" class="wall-m ${wallN() === n ? 'on' : ''}" data-wall="${n}"><img src="${WALL[n]}" alt="Fondo ${n}"><span>Fondo ${n}</span></button>`).join('')}</div></div>` : ''}`;
+      QXUsuariosUI.montar($('#qxUsrM'), {
+        programa: 'mobile', raiz: () => QX.rootDir, yo: () => (ME && ME.emp) || '', soloLectura: () => false,
+        permUsuarios: (p) => p === 'mobile' && qxCan('usuarios'), permsMM: () => QX.cfg && QX.cfg.perms,
+        toast: (msg, t) => toast(msg, t === 'err' ? 'err' : t, t === 'err' ? 7000 : 5000),
+        alCambiar: async () => { if (window.QXrefrescaCentral) await window.QXrefrescaCentral(); },
+      });
+      $$('[data-wall]', box).forEach((b) => (b.onclick = async () => { try { await QXcfgEdit((c2) => { c2.brand = c2.brand || {}; c2.brand.wall = +b.dataset.wall; }); toast('Fondo actualizado', 'ok'); } catch (e) { toast(e.message || String(e), 'err', 6000); } renderUsers(); }));
+      return;
+    }
     if (!pU && !pC) { box.remove(); return; }
     const c = cfgQ();
     if (!c || !window.QX || !QX.dir) { box.innerHTML = '<div class="panel"><div class="sec-head"><h2>Usuarios</h2></div><div class="banner warn"><div>Conecta la carpeta Data Base para administrar los usuarios (son los mismos de QORVEX Manager).</div></div></div>'; return; }
     const us = c.users || [], pend = us.filter((u) => u.status === 'pendiente').length;
-    box.innerHTML = `${pU ? `<div class="panel"><div class="sec-head"><h2>Usuarios · QORVEX y QORVEX MOBILE</h2><span class="muted">Una sola lista para los dos programas</span>${pend ? `<span class="badge warn">${pend} solicitud(es)</span>` : ''}<span class="spacer"></span><button class="btn primary sm" id="uNew">+ Agregar usuario</button></div>
+    box.innerHTML = `${pU ? `<div class="panel"><div class="sec-head"><h2>Usuarios · QORVEX y QORVEX Mobile</h2><span class="muted">Una sola lista para los dos programas</span>${pend ? `<span class="badge warn">${pend} solicitud(es)</span>` : ''}<span class="spacer"></span><button class="btn primary sm" id="uNew">+ Agregar usuario</button></div>
       <div class="table-wrap"><table class="t"><tr><th>No. empleado</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Activo</th><th></th></tr>
         ${us.map((u, i) => { const mst = QX.master && String(u.emp).toUpperCase() === QX.master.emp; return `<tr><td><b>${esc(u.emp)}</b></td><td>${esc(u.name)}${mst ? ' <span class="badge ok">👑 Admin master</span>' : ''}</td>
           <td><select class="input" data-ur="${i}" ${mst ? 'disabled' : ''}>${Object.entries(PUESTO).map(([k, t]) => `<option value="${k}" ${(u.role === k || (k === 'validador' && !PUESTO[u.role])) ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
@@ -185,7 +208,7 @@
   const css = document.createElement('style');
   css.textContent = `
     .lg-page{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background-size:cover;background-position:center;background-color:#0A2E6E;overflow:auto}
-    .lg-card{width:min(470px,100%);background:rgba(255,255,255,.95);color:#0B2A5B;border-radius:22px;box-shadow:0 24px 70px rgba(2,16,48,.45);padding:24px 26px 16px;display:flex;flex-direction:column;gap:14px}
+    .lg-card{position:relative;width:min(470px,100%);background:rgba(255,255,255,.95);color:#0B2A5B;border-radius:22px;box-shadow:0 24px 70px rgba(2,16,48,.45);padding:24px 26px 16px;display:flex;flex-direction:column;gap:14px}
     html[data-theme="dark"] .lg-card{background:rgba(7,20,48,.93);color:#E6F0FF;border:1px solid rgba(34,195,245,.25)}
     .lg-brand{display:flex;align-items:center;justify-content:center;gap:12px}.lg-bt{display:flex;flex-direction:column;line-height:1.1}.lg-bt b{letter-spacing:.12em}.lg-bt small{opacity:.7}
     .lg-sw{position:relative;display:grid;grid-template-columns:1fr 1fr;background:#E8EEF8;border-radius:999px;padding:4px}

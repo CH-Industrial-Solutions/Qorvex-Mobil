@@ -382,13 +382,13 @@ function checkEnt(comp, job, inFormCount, excludeIds = []) {
   if (box && (!d || box.ts >= d.ts || ent.has(String(d.cont).toUpperCase()))) return `Ya se entregó con la caja ${esc(box.cont)} (Entregas.xlsx)`;
   return '';
 }
-/* V 14.9: la etiqueta lleva al inicio la letra de su operación: V (Validación), S (Secuencia), R (Devolución)
-   + prefijo de 3 letras + 4 números (VAAA0005). Una etiqueta de otra operación suena y NO deja seguir.
-   Las etiquetas del formato anterior (AAA0005, RAA0001) se siguen aceptando. */
+/* La etiqueta lleva al inicio la letra de su operación: V (Validación), S (Secuencia), R (Devolución)
+   en formato progresivo 3+3 (VAA001…VAZ999) → 3+4 (VAA0001…VAZ9999) → 4+4 (VAAA0001…VAZZ9999).
+   Una etiqueta de otra operación suena y NO deja seguir. Los formatos anteriores se siguen aceptando. */
 const LBL_OP = { V: 'validacion', S: 'secuencia', R: 'devolucion' };
 const LBL_OPN = { validacion: 'Validación', secuencia: 'Secuencia', devolucion: 'Devolución' };
 function labelOpErr(v, type) {
-  const m = /^([VSR])[A-Z]{3}\d{4}$/.exec(String(v ?? '').trim().toUpperCase()); if (!m) return '';
+  const m = /^([VSR])[A-Z]{2,3}\d{3,4}$/.exec(String(v ?? '').trim().toUpperCase()); if (!m) return '';
   const t = type || (CAP && CAP.type) || 'validacion'; if (!LBL_OPN[t] || LBL_OP[m[1]] === t) return '';
   const L = Object.keys(LBL_OP).find((k) => LBL_OP[k] === t);
   return `Esta etiqueta es de ${LBL_OPN[LBL_OP[m[1]]]} (${m[1]}…). Escanea una etiqueta de ${LBL_OPN[t]} (${L}…).`;
@@ -590,6 +590,7 @@ function renderShell() {
     <div class="nav-ar" role="group" aria-label="Pantalla anterior y siguiente"><button type="button" class="nav-b" id="navB" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="nav-b" id="navF" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
       <div class="brand-name">${qBrand('VALIDACIÓN Y SECUENCIA')}</div>
       <span class="spacer"></span>
+      ${(() => { const p = (window.QX && QX.rootDir && (QX.rootDir._nativePath || QX.rootDir.name)) || ''; if (!p) return ''; return window.QorvexNative && QorvexNative.renderTopChip ? QorvexNative.renderTopChip(p) : `<div class="chip qx-path-chip" title="Datos en: ${esc(p)}"><span class="qx-dot"></span><span class="qx-pt">📁 ${esc(p)}</span></div>`; })()}
       <button type="button" class="qx-thb" data-tsw title="${document.documentElement.dataset.theme === 'light' ? 'Modo Black' : 'Modo White'}" aria-label="${document.documentElement.dataset.theme === 'light' ? 'Cambiar a modo Black' : 'Cambiar a modo White'}"><svg class="sun" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M16 3.5v3.2M16 25.3v3.2M3.5 16h3.2M25.3 16h3.2M7.2 7.2l2.2 2.2M22.6 22.6l2.2 2.2M7.2 24.8l2.2-2.2M22.6 9.4l2.2-2.2"/></g></svg><svg class="moon" viewBox="0 0 32 32" aria-hidden="true"><path d="M19.5 6.5a10 10 0 1 0 6 16.9A11.5 11.5 0 0 1 19.5 6.5z" fill="currentColor"/><path d="M23 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor"/></svg></button>
       <button class="chip ico-chip" id="sndChip" title="Sonido al escanear"><svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span class="sr" id="sndV"></span></button>
       <button class="chip ico-chip" id="kbChip" title="Teclado en pantalla"><svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10"/></svg><svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10"/><path d="M3 3l18 18"/></svg><span class="sr" id="kbV"></span></button>
@@ -820,7 +821,9 @@ function renderConfigHub() {
     <button class="btn sm" id="hubBack">← Menú</button>
     <div class="qx-hub-tabs">${tabs.map(([k, lbl]) => `<button class="qx-hub-tab ${CFG_SUB === k ? 'on' : ''}" data-cs="${k}">${lbl}</button>`).join('')}</div>
     <span class="spacer"></span><a class="btn sm cfg-motor" href="https://ch-industrial-solutions.github.io/QORVEX_SeqManager/" data-qxapp="QORVEX_MOTOR" data-local="../QORVEX/index.html" rel="noopener" title="Abrir QORVEX Manager en su propia ventana"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Abrir QORVEX Manager</span></a>
-  </div><div id="hubBody"></div>`; // V 14.9.12: «Abrir QORVEX» se movió aquí desde la barra superior
+  </div><div id="qxCfgTabs" style="margin-top:10px"></div><div id="hubBody"></div>`; // V 14.9.12: «Abrir QORVEX» se movió aquí desde la barra superior
+  // V 14.9.26: «Configuración de: Manager | Mobile | Surtido» (las otras abren ese programa en su Configuración)
+  if (window.QXConfigTabs && window.QX && QX.rootDir) QXConfigTabs.montar($('#qxCfgTabs'), { programa: 'mobile', raiz: () => QX.rootDir, yo: () => (ME && ME.emp) || '', toast: (msg, t) => toast(msg, t, 6000) });
   $('#hubBack').onclick = () => { SCAN_VIEW = 'menu'; showTab('cap'); };
   $$('[data-cs]', m).forEach((b) => (b.onclick = () => { CFG_SUB = b.dataset.cs; renderConfigHub(); navRecord(); }));
   ({ all: () => renderRecords('all'), cfg: renderConfig, sys: renderSystem })[CFG_SUB]();
@@ -858,6 +861,7 @@ function sessionStats() {
 }
 function renderCaptura() {
   try { syncOpBar(); } catch (e) {}
+  if (CAP && CAP.asnMode && window.QXAsnMob) return QXAsnMob.render();
   if (CAP && CAP.type === 'devolucion' && CAP.kitMode) return renderDevKit();
   if (!CAP || !CAP.comp) return renderCapStart();
   if (CAP.type === 'entrega') return CAP.com ? renderEntrega() : renderCapStart();
@@ -1000,6 +1004,12 @@ function renderCapStart() {
       <span class="badge b-info">${mode.toUpperCase()}</span>
     </div>
     <div class="panel">
+      ${mode === 'validacion' ? `
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">
+        <span style="font-weight:800;font-size:13px">Modo de validación:</span>
+        <button class="btn primary sm" id="valModeMan" type="button">Manual (componente + jobs)</button>
+        <button class="btn sm ${fl('f_asn')}" id="valModeAsn" type="button">📦 Tareas ASN (Switch Ch / Gde)</button>
+      </div>` : ''}
       ${mode === 'devolucion' ? `
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">
         <span style="font-weight:800;font-size:13px">Tipo de devolución:</span>
@@ -1049,6 +1059,7 @@ function renderCapStart() {
   $('#go').onclick = go;
   if ($('#capBack')) $('#capBack').onclick = () => { SCAN_VIEW = mode === 'entrega' ? 'ents' : 'menu'; showTab('cap'); }; // V 14.9.12: Entrega por job regresa a Entregas
   if ($('#devModeKit')) $('#devModeKit').onclick = () => { CAP = { type: 'devolucion', kitMode: true, tarima: '', comp: 'Switch Gde', rows: [] }; capSave(); renderCaptura(); };
+  if ($('#valModeAsn')) $('#valModeAsn').onclick = () => { if (!qxCan('f_asn')) return toast(QXperm.deny('f_asn'), 'warn', 5000); CAP = { type: 'validacion', asnMode: true, comp: 'Switch Ch' }; capSave(); renderCaptura(); };
   if (sel && pl) pl.focus();
 }
 
@@ -1701,7 +1712,7 @@ function renderRecords(mode, typeFilter = null) {
       ${view.map((r) => `<tr class="${r.del ? 'deleted' : ''}">
         <td>${fDate(r.ts)}</td><td>${fTime(r.ts)}</td>
         <td class="mono">${esc(r.job)}</td><td class="mono">${esc(r.cont)}</td>
-        <td><span class="badge b-info">${esc(r.comp)}</span></td>
+        <td><span class="badge b-info">${esc(r.comp)}</span>${r.asn ? ` <span class="badge b-mute" title="Validado por Tarea ASN ${esc(r.asn)}">ASN ${esc(r.asn)}</span>` : ''}</td>
         ${isSeq ? '' : `<td class="mono">${esc(r.plates || '—')}</td>`}
         <td>${r.lote}</td>
         <td class="usr">${esc(r.name || r.emp)}${r.emp === ME.emp ? ' <span class="badge b-ok">Tú</span>' : ''}</td>

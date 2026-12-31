@@ -105,6 +105,15 @@
   /** Agrega líneas al final (crea el archivo con encabezados), encadena el código de verificación y comprueba */
   async function append(dirH, name, head, lines) {
     if (!lines.length) return 0;
+    if (G.QorvexEngine && G.QorvexEngine.fsAppend && dirH && dirH._nativePath) {
+      const sep = dirH._nativePath.endsWith('\\') ? '' : '\\';
+      const filePath = `${dirH._nativePath}${sep}${name}`;
+      const hdr = `${[...head, 'Verif'].map(clean).join('\t')}`;
+      const body = lines.map((l) => String(l ?? '').replace(/[\r\n]+/g, ' ')).join('\r\n');
+      const res = await G.QorvexEngine.fsAppend(filePath, hdr, body);
+      if (!res || !res.ok) throw new Error((res && res.error) || `No se pudo escribir en ${name}`);
+      return lines.length;
+    }
     const fh = await dirH.getFileHandle(name, { create: true });
     const f = await fh.getFile();
     let pre = '';
